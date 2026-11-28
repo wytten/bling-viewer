@@ -11,7 +11,8 @@
     Object.defineProperties(CameraPresenter.prototype,
     {
         getCamera : {
-            value: function(networkId, cameraId, cameraName, onSuccess)
+            // onError: instead of the error toast (the auto-refresh stays quiet).
+            value: function(networkId, cameraId, cameraName, onSuccess, onError)
             {
                 var self = this;
                     
@@ -23,13 +24,13 @@
                     },
                     function(data)
                     {
-                        self.cameraView.showError(data);
+                        if(onError) onError(data); else self.cameraView.showError(data);
                     }));
             },
             enumerable: false
         },
         getThumbnail : {
-            value: function(camera, onSuccess)
+            value: function(camera, onSuccess, onError)
             {
                 var self = this;
                     
@@ -40,7 +41,7 @@
                     },
                     function(data)
                     {
-                        self.cameraView.showError(data);
+                        if(onError) onError(data); else self.cameraView.showError(data);
                     }));
             },
             enumerable: false

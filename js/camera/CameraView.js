@@ -63,6 +63,7 @@
                 text.appendTo(card);
                 actions.appendTo(card);
                 
+                card.data("camera", data);  // for the auto-refresh
                 self.updateContent(card, data);
                 self.getThumbnail(card, data);
                 cameraInfo.done(function(info) { self.showMotion(card, (info[data.camera_id] || {}).enabled); });
@@ -200,6 +201,7 @@
                 }).appendTo(ul);
                 
                 $(".content").append("<div id='networkContainer'><div class='cameraContainer mdl-grid'></div></div>");
+                self.startRefresh();
                 
                 ul.prependTo($(".content"));
                 
@@ -348,16 +350,64 @@
             enumerable: false
         },
         getThumbnail : {
-            value: function(card, data)
+            value: function(card, data, onError)
             {
                 self.presenter.getThumbnail(data, function(thumbnail)
                 {
+                    card.data("thumbnail", data.thumbnail);  // the auto-refresh fetches it again only when this changes
                     var image = card.find(".mdl-card__title");
                     image.css("background-image", "url('data:image/png;base64," + thumbnail + "')");
                     image.css("background-size", "cover");
                     image.css("background-repeat", "no-repeat");
                     
                     image.find(".mdl-spinner").hide();
+                }, onError);
+            },
+            enumerable: false
+        },
+        // While the cameras page is open and its tab visible: every minute, and on coming back
+        // to the tab, ask Blink for each camera's status. Its thumbnail is fetched again only if
+        // Blink has a new one (after motion, say); no snapshot is taken, so no camera is woken.
+        // Cards in live view or busy (a button disabled) are left alone; errors stay quiet.
+        startRefresh : {
+            value: function()
+            {
+                clearInterval(self.refreshTimer);
+                self.refreshTimer = setInterval(self.refresh, 60000);
+                if(!self.refreshOnShow)
+                {
+                    self.refreshOnShow = true;
+                    document.addEventListener("visibilitychange", function() { if(!document.hidden) self.refresh(); });
+                }
+            },
+            enumerable: false
+        },
+        refresh : {
+            value: function()
+            {
+                if(!$("#networkContainer .cameraContainer").length)  // another page is shown
+                {
+                    clearInterval(self.refreshTimer);
+                    self.refreshTimer = null;
+                    return;
+                }
+                if(document.hidden) return;
+                var busy = function(card)
+                {
+                    return !card.closest("body").length || card.find(".live-view-button").hasClass("live") ||
+                           card.find(".mdl-button[disabled]").length > 0;
+                };
+                $("#networkContainer .camera").each(function()
+                {
+                    var card = $(this), old = card.data("camera");
+                    if(!old || busy(card)) return;
+                    self.presenter.getCamera(old.network_id, old.camera_id, old.name, function(data)
+                    {
+                        if(busy(card)) return;  // changed while asking
+                        card.data("camera", data);
+                        self.updateContent(card, data);
+                        if(data.thumbnail != card.data("thumbnail")) self.getThumbnail(card, data, function() {});
+                    }, function() {});
                 });
             },
             enumerable: false

@@ -199,6 +199,15 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(r["widthNarrowed"], r["gridWidthNarrowed"] - 10)
         self.assertLess(r["widthNarrowed"], 420)
 
+    def test_refresh_fetches_only_new_thumbnails(self):
+        r = self.run_activity("empty", action="refresh")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["toasts"], [])
+        self.assertEqual(r["statusRequests"], ["GET /network/1/camera/10", "GET /network/1/camera/11"])
+        self.assertEqual(r["thumbRequests"],
+                         ["GET /api/v3/media/accounts/1/networks/1/catalina/10/thumbnail/thumbnail.jpg?ts=1700000600&ext="])
+        self.assertEqual(r["snapshots"], [])  # no camera is woken
+
     def test_one_card_across_a_narrow_window(self):
         r = self.run_activity("empty", action="cameras", size="500,800")
         self.assertEqual(r["errors"], [])

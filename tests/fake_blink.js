@@ -73,6 +73,7 @@
     var mediaPage1 = fixture.cloud;
     var calls = {};
     var count = function(key) { return calls[key] = (calls[key] || 0) + 1; };
+    var thumbs = {};  // a camera's thumbnail timestamp, once Blink has a newer one
     var minutesAgo = function(n) { return new Date(Date.now() - n * 60000).toISOString(); };
     var LS = "/api/v1/accounts/1/networks/1/sync_modules/5/local_storage";
 
@@ -125,7 +126,7 @@
             return new Blob(["fake mp4"], {type: "video/mp4"});
         }],
         [/\/network\/1\/camera\/(\d+)$/, function(m) { return {camera_status: {camera_id: +m[1], network_id: 1,
-            thumbnail: "1700000000", temperature: 60, battery_state: "ok", updated_at: new Date().toISOString()}}; }],
+            thumbnail: thumbs[m[1]] || "1700000000", temperature: 60, battery_state: "ok", updated_at: new Date().toISOString()}}; }],
         [/\/network\/1$/, {network: {id: 1, name: "Home"}, devicestatus: [{id: 10, name: "Front door", type: "white"}]}],
         // The v4 clip list: page 1, then (its 64-bit pagination_key) an empty last page.
         ["POST", /\/api\/v4\/accounts\/1\/media\?start_time=[^&]+(?:&pagination_key=(\w+))?$/, function(m)
@@ -276,6 +277,27 @@
                     report.changes = report.requests.filter(function(r) { return /^POST .*\/(state|cameras|camera)\//.test(r); });
                     finish();
                 });
+            });
+            return;
+        }
+        if(action == "refresh")
+        {
+            // Motion gives Front door a new thumbnail; coming back to the tab refreshes the cards.
+            var thumbFetches = function(id) { return report.requests.filter(function(r) { return r.indexOf("/" + id + "/thumbnail/thumbnail.jpg") >= 0; }); };
+            waitFor(function() { return thumbFetches(10).length && thumbFetches(11).length && $("#toast")[0].MaterialSnackbar; }, function()
+            {
+                $("#toast")[0].MaterialSnackbar.showSnackbar = function(d) { report.toasts.push(d.message); };
+                var before = report.requests.length;
+                thumbs[10] = "1700000600";
+                document.dispatchEvent(new Event("visibilitychange"));
+                setTimeout(function()
+                {
+                    var after = report.requests.slice(before);
+                    report.statusRequests = after.filter(function(r) { return /\/network\/1\/camera\/\d+$/.test(r); }).sort();
+                    report.thumbRequests = after.filter(function(r) { return /thumbnail\.jpg/.test(r); });
+                    report.snapshots = after.filter(function(r) { return /^POST/.test(r); });
+                    finish();
+                }, 500);
             });
             return;
         }
