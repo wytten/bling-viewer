@@ -68,10 +68,11 @@
                 var tabs = $(".activityPage .tabs");
                 var tab = function(label, network)
                 {
-                    $("<li/>", {text: label, class: network === null ? "active" : ""}).click(function()
+                    $("<li/>", {text: label, class: network === null ? "active" : "", "data-network": network === null ? "" : network}).click(function()
                     {
                         $(this).addClass("active").siblings().removeClass("active");
                         self.network = network;
+                        selectedNetwork = network;
                         $("ul.activity li").each(function() { $(this).toggleClass("filtered", !self.shows(this)); });
                         $("ul.activity li.filtered .pick").prop("checked", false);  // only delete what's shown
                         self.updateTools();
@@ -114,6 +115,9 @@
                 };
 
                 self.settle = settle;
+
+                // The location chosen last, here or on the cameras page (if it still exists).
+                tabs.children().filter(function() { return selectedNetwork !== null && +$(this).attr("data-network") === +selectedNetwork; }).click();
 
                 var sourceDone = function()
                 {

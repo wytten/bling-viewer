@@ -20,6 +20,10 @@ function compareNames(a, b)
     return (a || "").localeCompare(b || "", undefined, {numeric: true, sensitivity: "base"});
 }
 
+// The location tab last chosen, on the cameras or activity page (a network_id; null: All),
+// so switching between them keeps it.
+var selectedNetwork = null;
+
 function round(value, numDec)
 {
     var dec = Math.pow(10, numDec);

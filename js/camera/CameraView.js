@@ -68,6 +68,7 @@
                 cameraInfo.done(function(info) { self.showMotion(card, (info[data.camera_id] || {}).enabled); });
                 
                 // In order of location, then name, wherever its reply lands among the others.
+                if(selectedNetwork !== null && +data.network_id !== +selectedNetwork) card.hide();  // another location's tab is shown
                 card.data("sort", [(self.networkNames || {})[data.network_id] || "", data.name || ""]);
                 var after = $("#networkContainer .cameraContainer .camera").filter(function()
                 {
@@ -192,6 +193,7 @@
                 $("<li/>", {html: "All", class: "active"}).click(function()
                 {
                     $(this).addClass("active").siblings().removeClass("active");
+                    selectedNetwork = null;
                     
                     $(".content").find(".camera").show();
                     
@@ -208,9 +210,10 @@
 
                 $.each( networks, function( key, value )
                 {
-                    $("<li/>", {html: value.name}).click(function()
+                    $("<li/>", {html: value.name, "data-network": value.network_id}).click(function()
                     {
                         $(this).addClass("active").siblings().removeClass("active");
+                        selectedNetwork = value.network_id;
                         
                         $(".content").find(".camera").hide();
                         $(".content").find(".network-" + value.network_id).show();
@@ -220,6 +223,9 @@
                     self.addArmToggle(ul.children().last(), value.network_id);
                     self.onNetwork(value);
                 });
+
+                // The location chosen last, here or on the activity page (if it still exists).
+                ul.children().filter(function() { return selectedNetwork !== null && +$(this).attr("data-network") === +selectedNetwork; }).click();
             },
             enumerable: false
         },

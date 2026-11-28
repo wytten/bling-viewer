@@ -269,6 +269,33 @@
             });
             return;
         }
+        if(action == "keeptab")
+        {
+            // Pick a location on the cameras page, go to Activity and back: the tab stays chosen.
+            var active = function(sel) { return $(sel + " .tabs li.active").text(); };
+            waitFor(function() { return $(".content .tabs li").length >= 4 && $(".drawer .navigation a[title=Activity]").length; }, function()
+            {
+                $(".content .tabs li").filter(function() { return $(this).text() == "Cabin"; }).click();
+                report.camerasPicked = active(".content");
+                $(".drawer .navigation a[title=Activity]").click();
+                waitFor(function() { return $(".activityPage .tabs li").length >= 4 && $(".videoContainer").text().indexOf("Loading clips") < 0; }, function()
+                {
+                    setTimeout(function()
+                    {
+                        report.activityTab = active(".activityPage");
+                        report.activityShown = $("ul.activity li").not(".filtered").map(function() { return $(this).attr("title").split(" – ")[0]; }).get();
+                        $(".activityPage .tabs li").filter(function() { return $(this).text() == "Barn"; }).click();
+                        $("#dashboard").click();
+                        waitFor(function() { return $(".content .tabs li").length >= 4; }, function()
+                        {
+                            report.camerasBack = active(".content");
+                            finish();
+                        });
+                    }, 300);
+                });
+            });
+            return;
+        }
         if(action == "cameras")
         {
             waitFor(function() { return $(".demo-card-square").length >= 2 && $("#camera_slider")[0].MaterialSlider; }, function()

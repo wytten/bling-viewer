@@ -212,6 +212,14 @@ class ActivityTest(unittest.TestCase):
         self.assertFalse(r["after"]["armed"])
         self.assertFalse(r["after"]["frontDoor"])  # motion still changed
 
+    def test_location_tab_kept_between_pages(self):
+        r = self.run_activity("locations", action="keeptab")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["camerasPicked"], "Cabin")
+        self.assertEqual(r["activityTab"], "Cabin")
+        self.assertEqual(r["activityShown"], ["Dock"])
+        self.assertEqual(r["camerasBack"], "Barn")
+
     def test_location_tabs_filter_the_clips(self):
         r = self.run_activity("locations", action="locations")
         self.assertEqual(r["errors"], [])
