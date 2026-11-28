@@ -371,7 +371,8 @@
         // While the cameras page is open and its tab visible: every minute, and on coming back
         // to the tab, ask Blink for each camera's status. Its thumbnail is fetched again only if
         // Blink has a new one (after motion, say); no snapshot is taken, so no camera is woken.
-        // Cards in live view or busy (a button disabled) are left alone; errors stay quiet.
+        // Cards in live view or busy (a button disabled) are left alone, and so are the cameras
+        // of a disarmed location (as the lock in its tab shows it); errors stay quiet.
         startRefresh : {
             value: function()
             {
@@ -400,17 +401,25 @@
                     return !card.closest("body").length || card.find(".live-view-button").hasClass("live") ||
                            card.find(".mdl-button[disabled]").length > 0;
                 };
-                $("#networkContainer .camera").each(function()
+                homescreenData.done(function(home)
                 {
-                    var card = $(this), old = card.data("camera");
-                    if(!old || busy(card)) return;
-                    self.presenter.getCamera(old.network_id, old.camera_id, old.name, function(data)
+                    // The lock toggle keeps network.armed current; unknown (undefined) counts as armed.
+                    var disarmed = {};
+                    $.each(home.networks || [], function(i, n) { if(n.armed === false) disarmed[n.id] = true; });
+                    $("#networkContainer .camera").each(function()
                     {
-                        if(busy(card)) return;  // changed while asking
-                        card.data("camera", data);
-                        self.updateContent(card, data);
-                        if(data.thumbnail != card.data("thumbnail")) self.getThumbnail(card, data, function() {});
-                    }, function() {});
+                        var card = $(this), old = card.data("camera");
+                        if(!old || busy(card) || disarmed[old.network_id]) return;
+                        card.addClass("checking");  // a red dot while Blink is asked
+                        self.presenter.getCamera(old.network_id, old.camera_id, old.name, function(data)
+                        {
+                            card.removeClass("checking");
+                            if(busy(card)) return;  // changed while asking
+                            card.data("camera", data);
+                            self.updateContent(card, data);
+                            if(data.thumbnail != card.data("thumbnail")) self.getThumbnail(card, data, function() {});
+                        }, function() { card.removeClass("checking"); });
+                    });
                 });
             },
             enumerable: false

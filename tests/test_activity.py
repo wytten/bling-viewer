@@ -200,13 +200,21 @@ class ActivityTest(unittest.TestCase):
         self.assertLess(r["widthNarrowed"], 420)
 
     def test_refresh_fetches_only_new_thumbnails(self):
-        r = self.run_activity("empty", action="refresh")
+        r = self.run_activity("armed", action="refresh")
         self.assertEqual(r["errors"], [])
         self.assertEqual(r["toasts"], [])
         self.assertEqual(r["statusRequests"], ["GET /network/1/camera/10", "GET /network/1/camera/11"])
         self.assertEqual(r["thumbRequests"],
                          ["GET /api/v3/media/accounts/1/networks/1/catalina/10/thumbnail/thumbnail.jpg?ts=1700000600&ext="])
         self.assertEqual(r["snapshots"], [])  # no camera is woken
+        # A red dot on each card while it's being checked, gone after.
+        self.assertEqual(r["dotsDuring"], ["rgb(229, 57, 53)"] * 2)
+        self.assertEqual(r["dotsAfter"], [])
+
+    def test_refresh_skips_a_disarmed_location(self):
+        r = self.run_activity("empty", action="refresh")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual((r["statusRequests"], r["thumbRequests"]), ([], []))
 
     def test_snapshot_waits_for_the_new_image(self):
         r = self.run_activity("empty", action="snapshot")

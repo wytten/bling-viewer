@@ -67,7 +67,9 @@
                              {id: 105, created_at: new Date(Date.now() - 9 * 60000).toISOString(), deleted: false,
                               device_name: "Front door", type: "video", media: null}]}},
         // Arming fails on the Sync Module (the command reports an error).
-        armfail: {cloud: noCloud, armFails: true}
+        armfail: {cloud: noCloud, armFails: true},
+        // The location armed.
+        armed: {cloud: noCloud, armed: true}
     };
     var fixture = fixtures[fixtureName];
     var mediaPage1 = fixture.cloud;
@@ -86,7 +88,7 @@
         ["POST", new RegExp(LS + "/manifest/77/clip/delete/(\\d+)$"), ""],
         [/\/api\/v3\/accounts\/1\/homescreen$/, {cameras: [{id: 10, name: "Front door", type: "catalina", serial: "A1", network_id: 1, enabled: true},
             {id: 11, name: "Laundry", type: "catalina", serial: "A2", network_id: 1, enabled: false}], owls: [], doorbells: [],
-            networks: [{id: 1, name: "Home", armed: false}],
+            networks: [{id: 1, name: "Home", armed: !!fixture.armed}],
             sync_modules: fixture.local ? [
                 {id: 5, network_id: 1, local_storage_enabled: true, local_storage_compatible: true, local_storage_status: "active"},
                 {id: 6, network_id: 2, local_storage_enabled: false, local_storage_compatible: true, local_storage_status: "inactive"}
@@ -294,8 +296,11 @@
                 var before = report.requests.length;
                 thumbs[10] = "1700000600";
                 document.dispatchEvent(new Event("visibilitychange"));
+                var dot = function() { return $(".camera.checking").map(function() { return getComputedStyle($(this).find(".mdl-card__title")[0], "::before").backgroundColor; }).get(); };
+                report.dotsDuring = dot();
                 setTimeout(function()
                 {
+                    report.dotsAfter = dot();
                     var after = report.requests.slice(before);
                     report.statusRequests = after.filter(function(r) { return /\/network\/1\/camera\/\d+$/.test(r); }).sort();
                     report.thumbRequests = after.filter(function(r) { return /thumbnail\.jpg/.test(r); });
