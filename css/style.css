@@ -404,6 +404,16 @@
     align-items: center;
 }
 
+#refresh-countdown
+{
+    position: fixed;
+    right: 15px;
+    bottom: 50px;
+    font-size: 13px;
+    color: rgba(0,0,0,.54);
+    white-space: nowrap;
+}
+
 #card-size label
 {
     margin-left: 20px;

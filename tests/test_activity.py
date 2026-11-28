@@ -203,14 +203,28 @@ class ActivityTest(unittest.TestCase):
         r = self.run_activity("armed", action="refresh")
         self.assertEqual(r["errors"], [])
         self.assertEqual(r["toasts"], [])
-        self.assertEqual(r["statusRequests"], ["GET /network/1/camera/10", "GET /network/1/camera/11"])
+        # Laundry has motion detection off: Blink records nothing for it, so it isn't asked.
+        self.assertEqual(r["statusRequests"], ["GET /network/1/camera/10"])
         self.assertEqual(r["thumbRequests"],
                          ["GET /api/v3/media/accounts/1/networks/1/catalina/10/thumbnail/thumbnail.jpg?ts=1700000600&ext="])
         self.assertEqual(r["snapshots"], [])  # no camera is woken
-        # A red dot on each card while it's being checked, gone after.
-        self.assertEqual(r["dotsDuring"], ["rgb(229, 57, 53)"] * 2)
-        self.assertEqual(r["dotsAt300ms"], ["rgb(229, 57, 53)"] * 2)  # lit at least 500ms
+        # A red dot on the card while it's being checked, gone after.
+        self.assertEqual(r["dotsDuring"], ["rgb(229, 57, 53)"])
+        self.assertEqual(r["dotsAt700ms"], ["rgb(229, 57, 53)"])  # lit at least a second
         self.assertEqual(r["dotsAfter"], [])
+        # The countdown above the card size control, back to a minute after a check.
+        self.assertRegex(r["countdownBefore"], r"^Next check in ([1-5]?[0-9]|60)s$")
+        self.assertEqual(r["countdownAfter"], "Next check in 60s")
+
+    def test_refresh_on_picking_a_location_tab(self):
+        r = self.run_activity("armed", action="refresh", mode="tab")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["statusRequests"], ["GET /network/1/camera/10"])
+
+    def test_refresh_skips_a_hidden_card(self):
+        r = self.run_activity("armed", action="refresh", mode="hidden")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual((r["statusRequests"], r["thumbRequests"]), ([], []))
 
     def test_refresh_skips_a_disarmed_location(self):
         r = self.run_activity("empty", action="refresh")

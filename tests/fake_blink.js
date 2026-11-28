@@ -288,17 +288,22 @@
         }
         if(action == "refresh")
         {
-            // Motion gives Front door a new thumbnail; coming back to the tab refreshes the cards.
+            // Motion gives Front door a new thumbnail; coming back to the tab refreshes the cards
+            // (mode "tab": picking a location tab does; "hidden": Front door's card isn't shown).
             var thumbFetches = function(id) { return report.requests.filter(function(r) { return r.indexOf("/" + id + "/thumbnail/thumbnail.jpg") >= 0; }); };
             waitFor(function() { return thumbFetches(10).length && thumbFetches(11).length && $("#toast")[0].MaterialSnackbar; }, function()
             {
                 $("#toast")[0].MaterialSnackbar.showSnackbar = function(d) { report.toasts.push(d.message); };
                 var before = report.requests.length;
                 thumbs[10] = "1700000600";
-                document.dispatchEvent(new Event("visibilitychange"));
+                report.countdownBefore = $("#refresh-countdown").text();
+                if(mode == "hidden") $("#card10").hide();
+                if(mode == "tab") $(".content .tabs li").eq(1).click();
+                else document.dispatchEvent(new Event("visibilitychange"));
                 var dot = function() { return $(".camera.checking").map(function() { return getComputedStyle($(this).find(".mdl-card__title")[0], "::before").backgroundColor; }).get(); };
                 report.dotsDuring = dot();
-                setTimeout(function() { report.dotsAt300ms = dot(); }, 300);  // answered by then, still lit
+                report.countdownAfter = $("#refresh-countdown").text();
+                setTimeout(function() { report.dotsAt700ms = dot(); }, 700);  // answered by then, still lit
                 setTimeout(function()
                 {
                     report.dotsAfter = dot();
@@ -307,7 +312,7 @@
                     report.thumbRequests = after.filter(function(r) { return /thumbnail\.jpg/.test(r); });
                     report.snapshots = after.filter(function(r) { return /^POST/.test(r); });
                     finish();
-                }, 800);
+                }, 1300);
             });
             return;
         }

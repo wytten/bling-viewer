@@ -197,6 +197,7 @@
                     selectedNetwork = null;
                     
                     $(".content").find(".camera").show();
+                    self.refresh();  // the cards now shown
                     
                 }).appendTo(ul);
                 
@@ -219,6 +220,7 @@
                         
                         $(".content").find(".camera").hide();
                         $(".content").find(".network-" + value.network_id).show();
+                        self.refresh();  // the cards now shown
                         
                     }) .appendTo(ul);
                     
@@ -332,6 +334,7 @@
                 $("<label/>", {for: "camera_slider", text: "Card size"}).appendTo(sizer);
                 slider.appendTo(sizer);
                 sizer.appendTo($(".content"));
+                $("<div/>", {id: "refresh-countdown"}).appendTo($(".content"));  // the auto-refresh's next check
                 slider.change(function()
                 {
                     self.cardWidth = Number($(this).val());  // chosen: stop fitting two across
@@ -371,18 +374,38 @@
         // While the cameras page is open and its tab visible: every minute, and on coming back
         // to the tab, ask Blink for each camera's status. Its thumbnail is fetched again only if
         // Blink has a new one (after motion, say); no snapshot is taken, so no camera is woken.
-        // Cards in live view or busy (a button disabled) are left alone, and so are the cameras
-        // of a disarmed location (as the lock in its tab shows it); errors stay quiet.
+        // Only cards shown (on the location tab picked), of an armed location (as the lock in its
+        // tab shows it) with motion detection on: the only ones Blink records motion for. Cards
+        // in live view or busy (a button disabled) are left alone; errors stay quiet.
+        // A tick a second counts down to the next check, shown above the card size control.
         startRefresh : {
             value: function()
             {
                 clearInterval(self.refreshTimer);
-                self.refreshTimer = setInterval(self.refresh, 60000);
+                self.nextRefresh = Date.now() + 60000;
+                self.refreshTimer = setInterval(self.tickRefresh, 1000);
+                self.showCountdown();
                 if(!self.refreshOnShow)
                 {
                     self.refreshOnShow = true;
                     document.addEventListener("visibilitychange", function() { if(!document.hidden) self.refresh(); });
                 }
+            },
+            enumerable: false
+        },
+        tickRefresh : {
+            value: function()
+            {
+                if(Date.now() >= self.nextRefresh) self.refresh();
+                else self.showCountdown();
+            },
+            enumerable: false
+        },
+        showCountdown : {
+            value: function()
+            {
+                var seconds = Math.max(0, Math.ceil((self.nextRefresh - Date.now()) / 1000));
+                $("#refresh-countdown").text("Next check in " + seconds + "s");
             },
             enumerable: false
         },
@@ -395,25 +418,28 @@
                     self.refreshTimer = null;
                     return;
                 }
-                if(document.hidden) return;
+                if(document.hidden) return;  // the countdown waits at 0 until the tab is back
+                self.nextRefresh = Date.now() + 60000;
+                self.showCountdown();
                 var busy = function(card)
                 {
                     return !card.closest("body").length || card.find(".live-view-button").hasClass("live") ||
                            card.find(".mdl-button[disabled]").length > 0;
                 };
-                homescreenData.done(function(home)
+                $.when(homescreenData, cameraInfo).done(function(home, info)
                 {
-                    // The lock toggle keeps network.armed current; unknown (undefined) counts as armed.
+                    // The lock and motion toggles keep these current; unknown (undefined) counts as on.
                     var disarmed = {};
                     $.each(home.networks || [], function(i, n) { if(n.armed === false) disarmed[n.id] = true; });
                     $("#networkContainer .camera").each(function()
                     {
                         var card = $(this), old = card.data("camera");
-                        if(!old || busy(card) || disarmed[old.network_id]) return;
-                        // A red dot while Blink is asked, lit at least half a second so it can be seen.
+                        if(!old || busy(card) || card.css("display") == "none" || disarmed[old.network_id] ||
+                           (info[old.camera_id] || {}).enabled === false) return;
+                        // A red dot while Blink is asked, lit at least a second so it can be seen.
                         card.addClass("checking");
                         var lit = Date.now();
-                        var unlight = function() { setTimeout(function() { card.removeClass("checking"); }, Math.max(0, 500 - (Date.now() - lit))); };
+                        var unlight = function() { setTimeout(function() { card.removeClass("checking"); }, Math.max(0, 1000 - (Date.now() - lit))); };
                         self.presenter.getCamera(old.network_id, old.camera_id, old.name, function(data)
                         {
                             unlight();
