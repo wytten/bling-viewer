@@ -59,6 +59,13 @@
         locations: {cloud: {media: [clip(101, 5, "Front door"), $.extend(clip(201, 20, "Dock"), {network_id: 2, network_name: "Cabin"}),
                                     clip(103, 120, "Laundry")]}, local: "clips",
                     networks: [{network_id: 1, name: "Home"}, {network_id: 2, name: "Cabin"}, {network_id: 3, name: "Barn"}]},
+        // As Blink's v4 list gives them: a 64-bit id, URLs with the host, and no network_id.
+        v4: {cloud: {media: [{id: "1234567890123456789", created_at: new Date(Date.now() - 5 * 60000).toISOString(),
+                              deleted: false, device_name: "Laundry", type: "video", source: "pir", clip_length_ms: 30000,
+                              thumbnail: "https://rest-u000.immedia-semi.com/api/v4/accounts/1/media/EVM-1/thumbnail/thumbnail.jpg",
+                              media: "https://rest-u000.immedia-semi.com/api/v4/accounts/1/media/EVM-1/video/contents"},
+                             {id: 105, created_at: new Date(Date.now() - 9 * 60000).toISOString(), deleted: false,
+                              device_name: "Front door", type: "video", media: null}]}},
         // Arming fails on the Sync Module (the command reports an error).
         armfail: {cloud: noCloud, armFails: true}
     };
@@ -120,15 +127,16 @@
         [/\/network\/1\/camera\/(\d+)$/, function(m) { return {camera_status: {camera_id: +m[1], network_id: 1,
             thumbnail: "1700000000", temperature: 60, battery_state: "ok", updated_at: new Date().toISOString()}}; }],
         [/\/network\/1$/, {network: {id: 1, name: "Home"}, devicestatus: [{id: 10, name: "Front door", type: "white"}]}],
-        [/\/media\/changed\?.*page=(\d+)$/, function(m)
+        // The v4 clip list: page 1, then (pagination_key 7) an empty last page.
+        ["POST", /\/api\/v4\/accounts\/1\/media\?start_time=[^&]+(?:&pagination_key=(\w+))?$/, function(m)
         {
-            if(m[1] != "1") return {media: []};
+            if(m[1]) return {pagination_key: null, page_size: 200, media: []};
             if(mediaPage1 === null) return {status: 500, body: {message: "Internal Server Error"}};
-            return $.extend({limit: 200, purge_id: 15952242263, refresh_count: 0}, mediaPage1);
+            return $.extend({pagination_key: 7, page_size: 200, moment_gap_time: 45, smart_video_descriptions: null}, mediaPage1);
         }],
         ["GET", /^auth\/last-login$/, proxy == "public" ? {public: true} : {email: "test@example.com"}],
         [/\/(thumbnail|thumb)\b/, ""],
-        [/\/media\/clip\//, ""]
+        [/\/media\/clip\/|\/video\/contents$/, ""]
     ];
 
     if(lastUser) localStorage.setItem("bling.lastUser", lastUser);
@@ -149,7 +157,7 @@
     {
         var url = opts.url;
         report.requests.push((opts.type || "GET") + " " + url.replace(/^https:\/\/rest-u000\.immedia-semi\.com/, ""));
-        if(/delete/.test(url)) report.posts.push({url: url.replace(/^https:\/\/rest-u000\.immedia-semi\.com/, ""), data: opts.data ? JSON.parse(opts.data) : null});
+        if(/delete/.test(url)) report.posts.push({url: url.replace(/^https:\/\/rest-u000\.immedia-semi\.com/, ""), data: opts.data ? JSON.parse(opts.data) : null, raw: opts.data || null});
         var method = (opts.type || "GET").toUpperCase();
         var reply = {status: 404, body: {message: "No fake for " + method + " " + url}};
         for(var i = 0; i < routes.length; i++)
@@ -168,7 +176,9 @@
         if(opts.beforeSend) opts.beforeSend(xhr);
         setTimeout(function()
         {
-            if(reply.status == 200) { if(opts.success) opts.success(reply.body); }
+            // A 64-bit id written as a string above goes out as Blink sends it: a bare number.
+            var body = opts.dataType == "text" && typeof reply.body != "string" ? JSON.stringify(reply.body).replace(/"(\d{16,})"/g, "$1") : reply.body;
+            if(reply.status == 200) { if(opts.success) opts.success(body); }
             else if(opts.error) opts.error(xhr, "error", "Fake " + reply.status);
         }, 10);
         return {abort: function() {}};
@@ -353,6 +363,14 @@
                     if(!$("#signout").is(":visible")) { report.errors.push("Sign out not shown"); finish(); return; }
                     sessionStorage.setItem("bling.test.signedOut", "1");
                     $("#signout").click();  // reloads the page
+                    return;
+                }
+                if(action == "deleteone")
+                {
+                    report.firstNetwork = $("ul.activity li").eq(0).attr("data-network");
+                    $("ul.activity li").eq(0).find(".pick").click();
+                    $(".clipTools .deleteClips").click();
+                    waitFor(function() { return !$(".clipTools .deleteClips").hasClass("busy"); }, function() { setTimeout(finish, 300); });
                     return;
                 }
                 if(action == "delete")

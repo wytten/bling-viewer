@@ -7,19 +7,28 @@
 
     Object.defineProperties(ActivityInteractor.prototype,
     {
+        // One page of cloud clips, newest first; key: the previous page's pagination_key (none: the first).
+        // The current Blink app's call: since Nov 2026 v1 media/changed answers with no new clips
+        // (blinkpy issues #1353, #1354; PR #1339).
         getVideos : {
-            value: function(page, listener)
+            value: function(key, listener)
             {
 				return $.ajax
 				({
-					type: "GET",
-					url: "https://rest-" + credentials.region + "." + server + "/api/v1/accounts/" + credentials.account.id + "/media/changed?since=1970-01-01T00:00:00+0000&page=" + page,
-					dataType: 'json',
+					type: "POST",
+					url: "https://rest-" + credentials.region + "." + server + "/api/v4/accounts/" + credentials.account.id +
+					     "/media?start_time=" + encodeURIComponent("1970-01-01T00:00:00+0000") +
+					     (key != null ? "&pagination_key=" + encodeURIComponent(key) : ""),
+					dataType: 'text',
 					beforeSend: function(xhr) { 
 						xhr.setRequestHeader("Authorization", "Bearer " + credentials.token);
 					},
-					success: function (json)
+					success: function (text)
 					{
+						// Clip ids are 64-bit: keep them as text, which a JS number can't hold exactly.
+						var json;
+						try { json = JSON.parse(text.replace(/("id"\s*:\s*)(\d{16,})/g, '$1"$2"')); }
+						catch(e) { listener.onError({message: "Unexpected response for cloud clips"}); return; }
 						listener.onSuccess(json);
 					},
 					error: function (jqxhr, textStatus, error)
@@ -131,7 +140,7 @@
 				({
 					type: "POST",
 					url: "https://rest-" + credentials.region + "." + server + path,
-					data: body === undefined ? undefined : JSON.stringify(body),
+					data: body === undefined ? undefined : typeof body == "string" ? body : JSON.stringify(body),
 					contentType: body === undefined ? undefined : "application/json",
 					dataType: "text",
 					beforeSend: function(xhr) {
@@ -150,7 +159,9 @@
         deleteCloudMedia : {
             value: function(ids, onSuccess, onError)
             {
-				this.post("/api/v1/accounts/" + credentials.account.id + "/media/delete", {media_list: ids}, onSuccess, onError);
+				// Ids kept as text (64-bit) go back as bare numbers.
+				var body = JSON.stringify({media_list: ids}).replace(/"(\d+)"/g, "$1");
+				this.post("/api/v1/accounts/" + credentials.account.id + "/media/delete", body, onSuccess, onError);
             },
             enumerable: false
         },

@@ -57,7 +57,7 @@
                 this.clipCount = 0;
                 this.network = null;  // the location (network_id) shown; null: all
                 var sources = 2;  // cloud page 1 and Sync Module local storage
-                var page = 1;
+                self.nextKey = null;  // the next page of cloud clips (Blink's pagination_key)
                 var cloudMore = true;
                 var loading = false;
 
@@ -87,8 +87,7 @@
                 {
                     if(!cloudMore || loading) return;
                     loading = true;
-                    page++;
-                    self.loadVideos(page, function(m) { cloudMore = m; loading = false; settle(); });
+                    self.loadVideos(self.nextKey, function(m) { cloudMore = m; loading = false; settle(); });
                 };
 
                 // Once both sources have answered: keep a clip of the shown location selected,
@@ -132,7 +131,7 @@
                 });
                 $(".clipTools .deleteClips").click(function() { self.deletePicked(); });
 
-                self.loadVideos(page, function(m) { cloudMore = m; sourceDone(); });
+                self.loadVideos(null, function(m) { cloudMore = m; sourceDone(); });
 
                 self.presenter.getLocalClips(function(clips)
                 {
@@ -204,31 +203,38 @@
             },
             enumerable: false
         },
-        // One page of cloud clips; done(moreAvailable).
+        // One page of cloud clips (key: Blink's pagination_key; null: the first); done(moreAvailable).
         loadVideos : {
-            value: function(page, done)
+            value: function(key, done)
             {
-                self.presenter.getVideos(page, function(data)
+                self.presenter.getVideos(key, function(data)
                 {
-                    console.log("Activity page " + page + ":", data);
+                  homescreenData.done(function(home)
+                  {
+                    console.log("Activity page " + (key == null ? 1 : key) + ":", data);
 
                     if(!data.media)
                     {
                         self.showError({message: "Unexpected response for cloud clips (see the browser console)"});
                     }
 
-                    var media = $.grep(data.media || [], function(v) { return !v.deleted; });
+                    // A clip without its location: the location of the camera with its name.
+                    var networkOf = {};
+                    $.each([].concat(home.cameras || [], home.owls || [], home.doorbells || []), function(i, c) { networkOf[c.name] = c.network_id; });
+
+                    var media = $.grep(data.media || [], function(v) { return !v.deleted && v.media; });
                     $.each(media, function(key, value)
                     {
+                        var name = value.device_name || value.camera_name;  // newer API: device_name
                         self.addClip({
                             created_at: value.created_at,
-                            name: value.device_name || value.camera_name,  // newer API: device_name
-                            network_id: value.network_id,
+                            name: name,
+                            network_id: value.network_id != null ? value.network_id : networkOf[name],
                             cloudId: value.id,
-                            thumbnail: value.thumbnail + "_s.jpg",
+                            thumbnail: self.thumbnailPath(value.thumbnail),
                             play: function(onUrl, onError)
                             {
-                                self.presenter.getMedia(value.media, function(content)
+                                self.presenter.getMedia(self.apiPath(value.media), function(content)
                                 {
                                     onUrl("data:video/mp4;base64," + content);
                                 });
@@ -236,9 +242,31 @@
                         });
                     });
 
-                    done((data.media || []).length > 0);
+                    self.nextKey = data.pagination_key;
+                    done((data.media || []).length > 0 && data.pagination_key != null);
+                  });
                 },
                 function() { done(false); });
+            },
+            enumerable: false
+        },
+        // A media URL as a path on the Blink API host (only it gets the token); null if on another host.
+        apiPath : {
+            value: function(url)
+            {
+                if(!url) return null;
+                url = String(url).replace(/^https:\/\/rest-[^\/]+\.immedia-semi\.com(?=\/)/, "");
+                return url.charAt(0) == "/" ? url : null;
+            },
+            enumerable: false
+        },
+        // A clip's small thumbnail: the older API gives the path without its "_s.jpg".
+        thumbnailPath : {
+            value: function(url)
+            {
+                var path = self.apiPath(url);
+                if(!path) return null;
+                return /\.\w+$|\?/.test(path) ? path : path + "_s.jpg";
             },
             enumerable: false
         },

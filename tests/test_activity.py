@@ -62,12 +62,28 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(r["toasts"], [])
         self.assertEqual(r["items"], 3)
         self.assertIn("5 minutes ago", r["tableText"])
-        self.assertIn("GET /api/v1/accounts/1/media/changed?since=1970-01-01T00:00:00+0000&page=1",
-                      r["requests"])
+        self.assertIn("POST /api/v4/accounts/1/media?start_time=1970-01-01T00%3A00%3A00%2B0000", r["requests"])
         for clip in (101, 102, 103):
             self.assertIn(f"GET /api/v2/accounts/1/media/thumb/{clip}_s.jpg", r["requests"])
         # The newest clip is selected and its video fetched.
         self.assertIn("GET /api/v2/accounts/1/media/clip/101.mp4", r["requests"])
+
+    def test_v4_clips(self):
+        # Blink's current list: 64-bit ids, URLs with the host, no network_id, entries without a video.
+        r = self.run_activity("v4", action="deleteone")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["toasts"], [])
+        self.assertIn("GET /api/v4/accounts/1/media/EVM-1/thumbnail/thumbnail.jpg", r["requests"])
+        self.assertIn("GET /api/v4/accounts/1/media/EVM-1/video/contents", r["requests"])
+        self.assertEqual(r["firstNetwork"], "1")  # from the homescreen camera named Laundry
+        # The id goes back exactly, as a number.
+        self.assertEqual(r["posts"][0]["raw"], '{"media_list":[1234567890123456789]}')
+        self.assertEqual(r["items"], 0)  # the entry without a video isn't listed
+
+    def test_more_pages_use_the_pagination_key(self):
+        r = self.run_activity("clips")
+        self.assertIn("POST /api/v4/accounts/1/media?start_time=1970-01-01T00%3A00%3A00%2B0000&pagination_key=7",
+                      r["requests"])
 
     NO_CLIPS = "No clips found in Blink's cloud storage or on a Sync Module."
 
@@ -246,8 +262,8 @@ class ActivityTest(unittest.TestCase):
         self.assertIn("Delete 2 clips?", r["confirms"][0])
         self.assertIn("Sync Module", r["confirms"][0])
         self.assertEqual(r["posts"], [
-            {"url": "/api/v1/accounts/1/media/delete", "data": {"media_list": [101]}},
-            {"url": "/api/v1/accounts/1/networks/1/sync_modules/5/local_storage/manifest/77/clip/delete/5002", "data": None}])
+            {"url": "/api/v1/accounts/1/media/delete", "data": {"media_list": [101]}, "raw": '{"media_list":[101]}'},
+            {"url": "/api/v1/accounts/1/networks/1/sync_modules/5/local_storage/manifest/77/clip/delete/5002", "data": None, "raw": None}])
         # Gone from the list; the next clip is now selected (playing).
         self.assertEqual(r["remaining"], ["Front door*", "Laundry"])
         self.assertEqual(r["toolsAfter"], {"all": False, "some": False, "button": "Delete", "disabled": True})
