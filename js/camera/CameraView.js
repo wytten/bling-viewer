@@ -349,19 +349,22 @@
             },
             enumerable: false
         },
+        // fresh: past the browser's cache. accept(image): false to not show it (yet).
         getThumbnail : {
-            value: function(card, data, onError)
+            value: function(card, data, onError, fresh, accept)
             {
                 self.presenter.getThumbnail(data, function(thumbnail)
                 {
+                    if(accept && !accept(thumbnail)) return;
                     card.data("thumbnail", data.thumbnail);  // the auto-refresh fetches it again only when this changes
+                    card.data("image", thumbnail);
                     var image = card.find(".mdl-card__title");
                     image.css("background-image", "url('data:image/png;base64," + thumbnail + "')");
                     image.css("background-size", "cover");
                     image.css("background-repeat", "no-repeat");
                     
                     image.find(".mdl-spinner").hide();
-                }, onError);
+                }, onError, fresh);
             },
             enumerable: false
         },
@@ -447,8 +450,7 @@
                 {
                     self.presenter.getCamera(data.commands[0].network_id, data.commands[0].camera_id, "", function(data)
                     {
-                        self.updateContent($("#card" + data.camera_id), data);
-                        self.getThumbnail($("#card" + data.camera_id), data);
+                        self.showSnapshot($("#card" + data.camera_id), data);
                     });
                 }
                 else
@@ -458,6 +460,36 @@
                         self.presenter.checkCommand(data.commands[0].network_id, data.commands[0].id, self.onThumbnailCommand);
                     }, 2000);
                 }
+            },
+            enumerable: false
+        },
+        // The new snapshot. Blink can say it's done before the image is: while it still sends
+        // the picture shown before, ask again (past the browser's cache) every 2s, up to 20s.
+        // The buttons stay disabled until then, which also keeps the auto-refresh off the card.
+        showSnapshot : {
+            value: function(card, data)
+            {
+                var before = card.data("image"), tries = 10;
+                var attempt = function(fresh)
+                {
+                    self.getThumbnail(card, data, function(error)
+                    {
+                        self.updateContent(card, data);
+                        card.find(".mdl-card__title .mdl-spinner").hide();
+                        self.showError(error);
+                    }, fresh, function(image)
+                    {
+                        if(image == before && --tries > 0)
+                        {
+                            setTimeout(function() { attempt(true); }, 2000);
+                            return false;
+                        }
+                        self.updateContent(card, data);
+                        if(image == before) self.showError({message: "Blink hasn't sent the new snapshot yet; try again shortly"});
+                        return true;
+                    });
+                };
+                attempt(false);
             },
             enumerable: false
         },

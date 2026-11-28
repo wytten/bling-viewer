@@ -136,7 +136,11 @@
             return $.extend({pagination_key: "7713263795521425123", page_size: 200, moment_gap_time: 45, smart_video_descriptions: null}, mediaPage1);
         }],
         ["GET", /^auth\/last-login$/, proxy == "public" ? {public: true} : {email: "test@example.com"}],
-        [/\/(thumbnail|thumb)\b/, ""],
+        // A snapshot of Front door: done at once, but Blink sends the old image twice more.
+        ["POST", /\/network\/1\/camera\/10\/thumbnail$/, {id: 960, network_id: 1}],
+        [/\/network\/1\/command\/960$/, function() { thumbs[10] = "1700000900"; return {complete: true, commands: [{id: 960, network_id: 1, camera_id: 10}]}; }],
+        [/\/10\/thumbnail\/thumbnail\.jpg\?ts=1700000900&/, function() { return count("snapshot") > 2 ? "new" : "old"; }],
+        [/\/(thumbnail|thumb)\b/, "old"],
         [/\/media\/clip\/|\/video\/contents$/, ""]
     ];
 
@@ -298,6 +302,22 @@
                     report.snapshots = after.filter(function(r) { return /^POST/.test(r); });
                     finish();
                 }, 500);
+            });
+            return;
+        }
+        if(action == "snapshot")
+        {
+            var card = function() { return $("#card10"); };
+            waitFor(function() { return /base64/.test(card().find(".mdl-card__title").css("background-image")) && $("#toast")[0].MaterialSnackbar; }, function()
+            {
+                $("#toast")[0].MaterialSnackbar.showSnackbar = function(d) { report.toasts.push(d.message); };
+                card().find(".thumbnail-button").click();
+                waitFor(function() { return !card().find(".thumbnail-button").attr("disabled"); }, function()
+                {
+                    report.image = atob(card().find(".mdl-card__title").css("background-image").match(/base64,([^'")]*)/)[1]);
+                    report.snapshotFetches = report.requests.filter(function(r) { return /ts=1700000900&/.test(r); }).length;
+                    finish();
+                });
             });
             return;
         }

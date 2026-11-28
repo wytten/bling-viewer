@@ -30,7 +30,7 @@
             enumerable: false
         },
         getThumbnail : {
-            value: function(camera, onSuccess, onError)
+            value: function(camera, onSuccess, onError, fresh)
             {
                 var self = this;
                     
@@ -42,7 +42,7 @@
                     function(data)
                     {
                         if(onError) onError(data); else self.cameraView.showError(data);
-                    }));
+                    }), fresh);
             },
             enumerable: false
         },

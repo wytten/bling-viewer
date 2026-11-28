@@ -51,8 +51,9 @@
             },
             enumerable: false
         },
+        // fresh: past the browser's cache, for an image Blink has replaced under the same URL.
         getThumbnail : {
-            value: function(camera, listener)
+            value: function(camera, listener, fresh)
             {
 				var self = this;
 				// A bare-timestamp thumbnail needs the camera's product type, which only the homescreen has.
@@ -67,6 +68,7 @@
 						mimeType: "text/plain; charset=x-user-defined",
 						beforeSend: function(xhr) {
 							xhr.setRequestHeader("Authorization", "Bearer " + credentials.token);
+							if(fresh) xhr.setRequestHeader("Cache-Control", "no-cache");
 						},
 						success: function (data)
 						{

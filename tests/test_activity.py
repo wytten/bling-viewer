@@ -208,6 +208,13 @@ class ActivityTest(unittest.TestCase):
                          ["GET /api/v3/media/accounts/1/networks/1/catalina/10/thumbnail/thumbnail.jpg?ts=1700000600&ext="])
         self.assertEqual(r["snapshots"], [])  # no camera is woken
 
+    def test_snapshot_waits_for_the_new_image(self):
+        r = self.run_activity("empty", action="snapshot")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["toasts"], [])
+        self.assertEqual(r["image"], "new")
+        self.assertEqual(r["snapshotFetches"], 3)
+
     def test_one_card_across_a_narrow_window(self):
         r = self.run_activity("empty", action="cameras", size="500,800")
         self.assertEqual(r["errors"], [])
