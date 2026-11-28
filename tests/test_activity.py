@@ -199,7 +199,7 @@ class ActivityTest(unittest.TestCase):
                                        "laundry": False, "activeTab": "All"})
         self.assertEqual(r["busy"], {"arm": True, "motion": True})
         self.assertEqual(r["changes"], ["POST /api/v1/accounts/1/networks/1/state/arm",
-                                        "POST /api/v1/accounts/1/networks/1/cameras/10/disable"])
+                                        "POST /network/1/camera/10/disable"])
         # Changed once the Sync Module finished; the lock is not a click on its tab.
         self.assertEqual(r["after"], {"armed": True, "armTitle": "Armed: click to disarm",
                                       "frontDoor": False, "frontDoorTitle": "Motion detection off: click to turn on",

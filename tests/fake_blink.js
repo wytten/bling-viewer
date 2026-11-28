@@ -94,7 +94,7 @@
         {
             return {id: fixture.armFails ? 952 : 950, network_id: 1};
         }],
-        ["POST", /\/api\/v1\/accounts\/1\/networks\/1\/cameras\/\d+\/(enable|disable)$/, {id: 951, network_id: 1}],
+        ["POST", /\/network\/1\/camera\/\d+\/(enable|disable)$/, {id: 951, network_id: 1}],
         [/\/network\/1\/command\/952$/, {complete: true, status_code: 999}],
         [/\/network\/1\/command\/(950|951)$/, function(m)
         {
@@ -263,7 +263,7 @@
                 waitFor(function() { return !arm().hasClass("busy") && !motion(10).attr("disabled"); }, function()
                 {
                     report.after = state();
-                    report.changes = report.requests.filter(function(r) { return /^POST .*\/(state|cameras)\//.test(r); });
+                    report.changes = report.requests.filter(function(r) { return /^POST .*\/(state|cameras|camera)\//.test(r); });
                     finish();
                 });
             });

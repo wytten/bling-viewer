@@ -274,7 +274,8 @@
 					var base = "/api/v1/accounts/" + credentials.account.id + "/networks/" + network;
 					if(/^(owl|hawk)$/.test(type)) self.command(network, base + "/owls/" + camera + "/config", {enabled: enabled}, listener);
 					else if(type == "lotus") self.command(network, base + "/doorbells/" + camera + "/" + (enabled ? "enable" : "disable"), undefined, listener);
-					else self.command(network, base + "/cameras/" + camera + "/" + (enabled ? "enable" : "disable"), undefined, listener);
+					// Other cameras have no accounts/ route: Blink answers that with a 404.
+					else self.command(network, "/network/" + network + "/camera/" + camera + "/" + (enabled ? "enable" : "disable"), undefined, listener);
 				});
             },
             enumerable: false
