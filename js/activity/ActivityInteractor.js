@@ -25,9 +25,9 @@
 					},
 					success: function (text)
 					{
-						// Clip ids are 64-bit: keep them as text, which a JS number can't hold exactly.
+						// Clip ids and the pagination_key are 64-bit: keep them as text, which a JS number can't hold exactly.
 						var json;
-						try { json = JSON.parse(text.replace(/("id"\s*:\s*)(\d{16,})/g, '$1"$2"')); }
+						try { json = JSON.parse(text.replace(/("(?:id|pagination_key)"\s*:\s*)(\d{16,})/g, '$1"$2"')); }
 						catch(e) { listener.onError({message: "Unexpected response for cloud clips"}); return; }
 						listener.onSuccess(json);
 					},

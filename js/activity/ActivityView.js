@@ -260,13 +260,13 @@
             },
             enumerable: false
         },
-        // A clip's small thumbnail: the older API gives the path without its "_s.jpg".
+        // A clip's small thumbnail: the older API gives the path without its "_s.jpg"; v4 gives .../thumbnail/contents.
         thumbnailPath : {
             value: function(url)
             {
                 var path = self.apiPath(url);
                 if(!path) return null;
-                return /\.\w+$|\?/.test(path) ? path : path + "_s.jpg";
+                return /\.\w+$|\?|\/contents$/.test(path) ? path : path + "_s.jpg";
             },
             enumerable: false
         },

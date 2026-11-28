@@ -73,7 +73,7 @@ class ActivityTest(unittest.TestCase):
         r = self.run_activity("v4", action="deleteone")
         self.assertEqual(r["errors"], [])
         self.assertEqual(r["toasts"], [])
-        self.assertIn("GET /api/v4/accounts/1/media/EVM-1/thumbnail/thumbnail.jpg", r["requests"])
+        self.assertIn("GET /api/v4/accounts/1/media/EVM-1/thumbnail/contents", r["requests"])
         self.assertIn("GET /api/v4/accounts/1/media/EVM-1/video/contents", r["requests"])
         self.assertEqual(r["firstNetwork"], "1")  # from the homescreen camera named Laundry
         # The id goes back exactly, as a number.
@@ -82,7 +82,7 @@ class ActivityTest(unittest.TestCase):
 
     def test_more_pages_use_the_pagination_key(self):
         r = self.run_activity("clips")
-        self.assertIn("POST /api/v4/accounts/1/media?start_time=1970-01-01T00%3A00%3A00%2B0000&pagination_key=7",
+        self.assertIn("POST /api/v4/accounts/1/media?start_time=1970-01-01T00%3A00%3A00%2B0000&pagination_key=7713263795521425123",
                       r["requests"])
 
     NO_CLIPS = "No clips found in Blink's cloud storage or on a Sync Module."
