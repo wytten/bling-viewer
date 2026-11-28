@@ -67,10 +67,28 @@
                 self.getThumbnail(card, data);
                 cameraInfo.done(function(info) { self.showMotion(card, (info[data.camera_id] || {}).enabled); });
                 
-                card.appendTo($("#networkContainer").find(".cameraContainer"));
+                // In order of location, then name, wherever its reply lands among the others.
+                card.data("sort", [(self.networkNames || {})[data.network_id] || "", data.name || ""]);
+                var after = $("#networkContainer .cameraContainer .camera").filter(function()
+                {
+                    return self.compareCards($(this).data("sort"), card.data("sort")) > 0;
+                }).first();
+                if(after.length) card.insertBefore(after);
+                else card.appendTo($("#networkContainer").find(".cameraContainer"));
                 self.fitCards();
                 
                 componentHandler.upgradeDom();
+            },
+            enumerable: false
+        },
+        // Compare two cards' [location name, camera name]: digits by value, so "9 Elm St" before "10 Oak Ave".
+        compareCards : {
+            value: function(a, b)
+            {
+                a = a || ["", ""];
+                b = b || ["", ""];
+                var by = function(x, y) { return x.localeCompare(y, undefined, {numeric: true, sensitivity: "base"}); };
+                return by(a[0], b[0]) || by(a[1], b[1]);
             },
             enumerable: false
         },
@@ -184,7 +202,12 @@
                 
                 ul.prependTo($(".content"));
                 
-                $.each( data.networks, function( key, value )
+                // The locations by name (their addresses), as the All tab orders the cards.
+                var networks = (data.networks || []).slice().sort(function(a, b) { return self.compareCards([a.name || "", ""], [b.name || "", ""]); });
+                self.networkNames = {};
+                $.each(networks, function(i, n) { self.networkNames[n.network_id] = n.name || ""; });
+
+                $.each( networks, function( key, value )
                 {
                     $("<li/>", {html: value.name}).click(function()
                     {
