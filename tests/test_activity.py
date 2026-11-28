@@ -215,7 +215,7 @@ class ActivityTest(unittest.TestCase):
     def test_location_tabs_filter_the_clips(self):
         r = self.run_activity("locations", action="locations")
         self.assertEqual(r["errors"], [])
-        self.assertEqual(r["tabs"], ["All", "Home", "Cabin", "Barn"])
+        self.assertEqual(r["tabs"], ["All", "Barn", "Cabin", "Home"])
         home, cabin, barn = (r["locations"][n] for n in ("Home", "Cabin", "Barn"))
         # Home: its cloud clips and its Sync Module's (network 1) local clips, newest first.
         self.assertEqual(home["clips"], ["Front door", "Laundry", "Front door", "Laundry"])

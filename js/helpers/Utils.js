@@ -13,6 +13,13 @@ $(document).ready(function ()
     });
 });  
   
+// Compare two names, digits by value: "9 Elm St" before "10 Oak Ave".  For sorting
+// locations (named by their addresses) and cameras.
+function compareNames(a, b)
+{
+    return (a || "").localeCompare(b || "", undefined, {numeric: true, sensitivity: "base"});
+}
+
 function round(value, numDec)
 {
     var dec = Math.pow(10, numDec);

@@ -81,14 +81,13 @@
             },
             enumerable: false
         },
-        // Compare two cards' [location name, camera name]: digits by value, so "9 Elm St" before "10 Oak Ave".
+        // Compare two cards' [location name, camera name].
         compareCards : {
             value: function(a, b)
             {
                 a = a || ["", ""];
                 b = b || ["", ""];
-                var by = function(x, y) { return x.localeCompare(y, undefined, {numeric: true, sensitivity: "base"}); };
-                return by(a[0], b[0]) || by(a[1], b[1]);
+                return compareNames(a[0], b[0]) || compareNames(a[1], b[1]);
             },
             enumerable: false
         },
@@ -203,7 +202,7 @@
                 ul.prependTo($(".content"));
                 
                 // The locations by name (their addresses), as the All tab orders the cards.
-                var networks = (data.networks || []).slice().sort(function(a, b) { return self.compareCards([a.name || "", ""], [b.name || "", ""]); });
+                var networks = (data.networks || []).slice().sort(function(a, b) { return compareNames(a.name, b.name); });
                 self.networkNames = {};
                 $.each(networks, function(i, n) { self.networkNames[n.network_id] = n.name || ""; });
 

@@ -64,7 +64,7 @@
                 // In the (white) video area: the clip column has a black background.
                 $(".videoContainer").html("<p class='empty'>Loading clips…</p>");
 
-                // The locations, as on the cameras page: All, then one tab per network.
+                // The locations, as on the cameras page: All, then one tab per network, by name (address).
                 var tabs = $(".activityPage .tabs");
                 var tab = function(label, network)
                 {
@@ -79,7 +79,8 @@
                     }).appendTo(tabs);
                 };
                 tab("All", null);
-                $.each(networks, function(i, n) { tab(n.name, n.network_id); });
+                $.each(networks.slice().sort(function(a, b) { return compareNames(a.name, b.name); }),
+                       function(i, n) { tab(n.name, n.network_id); });
 
                 var more = function()
                 {
