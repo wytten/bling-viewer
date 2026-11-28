@@ -22,7 +22,7 @@
                         var info = {};
                         $.each([].concat(data.cameras || [], data.owls || [], data.doorbells || []), function(i, c)
                         {
-                            info[c.id] = {type: c.type, serial: c.serial};
+                            info[c.id] = {type: c.type, serial: c.serial, enabled: c.enabled};
                         });
                         cameraInfo.resolve(info);
                         homescreenData.resolve(data);

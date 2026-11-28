@@ -9,7 +9,8 @@
                                         // "signout": click Sign out, then report the login form;
                                         // "cameras": stay on the cameras and report their cards;
                                         // "locations": on Activity, click each location tab;
-                                        // "delete": select clips on Activity and delete them
+                                        // "delete": select clips on Activity and delete them;
+                                        // "toggles": on the cameras, arm Home and switch Front door's motion off
     var mode = params.get("mode");      // "login": no saved session; check the login form
     var proxy = params.get("proxy");    // "public": bling-proxy.py run with BLING_PUBLIC=1
     var lastUser = params.get("lastuser");  // the email this browser last signed in with
@@ -57,7 +58,9 @@
         // Two locations; the third ("Barn") has no clips.
         locations: {cloud: {media: [clip(101, 5, "Front door"), $.extend(clip(201, 20, "Dock"), {network_id: 2, network_name: "Cabin"}),
                                     clip(103, 120, "Laundry")]}, local: "clips",
-                    networks: [{network_id: 1, name: "Home"}, {network_id: 2, name: "Cabin"}, {network_id: 3, name: "Barn"}]}
+                    networks: [{network_id: 1, name: "Home"}, {network_id: 2, name: "Cabin"}, {network_id: 3, name: "Barn"}]},
+        // Arming fails on the Sync Module (the command reports an error).
+        armfail: {cloud: noCloud, armFails: true}
     };
     var fixture = fixtures[fixtureName];
     var mediaPage1 = fixture.cloud;
@@ -73,8 +76,9 @@
         [/\/network\/[23]$/, {devicestatus: []}],
         ["POST", /\/api\/v1\/accounts\/1\/media\/delete$/, function() { return fixture.deleteFails ? {status: 400, body: {message: "nope"}} : {}; }],
         ["POST", new RegExp(LS + "/manifest/77/clip/delete/(\\d+)$"), ""],
-        [/\/api\/v3\/accounts\/1\/homescreen$/, {cameras: [{id: 10, name: "Front door", type: "catalina", serial: "A1"},
-            {id: 11, name: "Laundry", type: "catalina", serial: "A2"}], owls: [], doorbells: [],
+        [/\/api\/v3\/accounts\/1\/homescreen$/, {cameras: [{id: 10, name: "Front door", type: "catalina", serial: "A1", network_id: 1, enabled: true},
+            {id: 11, name: "Laundry", type: "catalina", serial: "A2", network_id: 1, enabled: false}], owls: [], doorbells: [],
+            networks: [{id: 1, name: "Home", armed: false}],
             sync_modules: fixture.local ? [
                 {id: 5, network_id: 1, local_storage_enabled: true, local_storage_compatible: true, local_storage_status: "active"},
                 {id: 6, network_id: 2, local_storage_enabled: false, local_storage_compatible: true, local_storage_status: "inactive"}
@@ -85,6 +89,17 @@
             return fixture.local == "fail" ? {id: 899, network_id: 1} : {id: 900, network_id: 1};
         }],
         [/\/network\/1\/command\/899$/, {complete: false, status_code: 999}],
+        // --- Arming and motion detection ---
+        ["POST", /\/api\/v1\/accounts\/1\/networks\/1\/state\/(arm|disarm)$/, function()
+        {
+            return {id: fixture.armFails ? 952 : 950, network_id: 1};
+        }],
+        ["POST", /\/api\/v1\/accounts\/1\/networks\/1\/cameras\/\d+\/(enable|disable)$/, {id: 951, network_id: 1}],
+        [/\/network\/1\/command\/952$/, {complete: true, status_code: 999}],
+        [/\/network\/1\/command\/(950|951)$/, function(m)
+        {
+            return {complete: count("command" + m[1]) > 1, status_code: 908};
+        }],
         [/\/network\/1\/command\/(900|901)$/, function(m)
         {
             return {complete: count("command" + m[1]) > 1, status_code: 908};  // not done on the first poll
@@ -223,6 +238,35 @@
             // Done when the email is filled in, or (public, nothing saved here) remember is relabelled.
             waitFor(function() { return $("#userInput").val() || /browser/.test($("#login .remember").closest("label").text()); },
                     function() { setTimeout(finish, 300); }, 60);
+            return;
+        }
+        if(action == "toggles")
+        {
+            var arm = function() { return $(".content .tabs li").eq(1).find(".arm"); };
+            var motion = function(id) { return $("#card" + id + " .motion-button"); };
+            var state = function()
+            {
+                return {
+                    armed: arm().hasClass("armed"), armTitle: arm().attr("title"),
+                    frontDoor: motion(10).find(".action").hasClass("fa-bell"), frontDoorTitle: motion(10).attr("title"),
+                    laundry: motion(11).find(".action").hasClass("fa-bell"),
+                    activeTab: $(".content .tabs li.active").text()
+                };
+            };
+            waitFor(function() { return arm().length && motion(10).is(":visible") && motion(11).is(":visible") && $("#toast")[0].MaterialSnackbar; }, function()
+            {
+                $("#toast")[0].MaterialSnackbar.showSnackbar = function(d) { report.toasts.push(d.message); };
+                report.before = state();
+                arm().click();
+                motion(10).click();
+                report.busy = {arm: arm().hasClass("busy"), motion: !!motion(10).attr("disabled")};
+                waitFor(function() { return !arm().hasClass("busy") && !motion(10).attr("disabled"); }, function()
+                {
+                    report.after = state();
+                    report.changes = report.requests.filter(function(r) { return /^POST .*\/(state|cameras)\//.test(r); });
+                    finish();
+                });
+            });
             return;
         }
         if(action == "cameras")

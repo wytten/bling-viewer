@@ -33,6 +33,9 @@
                                                     "<a class='live-view-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='Start live view'>" +
                                                     "<i class='action fas fa-eye'></i>" +
                                                     "</a>" +
+                                                    "<a class='motion-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' style='display:none'>" +
+                                                    "<i class='action fas fa-bell'></i>" +
+                                                    "</a>" +
                                                     "<a class='more-info-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='More info'>" +
                                                     "<i class='action fas fa-ellipsis-h'></i>" + 
                                                     "</a><video controls></video>"                                                    
@@ -41,6 +44,7 @@
                 actions.find(".thumbnail-button").click(function(){self.requestThumbnail(data);});
                 actions.find(".live-view-button").click(function(){self.clickLiveView(data);});
                 actions.find(".more-info-button").click(function(){self.clickMoreInfo(data);});
+                actions.find(".motion-button").click(function(){self.clickMotion(data);});
                 
                 var advancedData = "<ul>" + 
                                     "<li><span>Serial number:</span> " + data.serial + "</li>" +
@@ -61,6 +65,7 @@
                 
                 self.updateContent(card, data);
                 self.getThumbnail(card, data);
+                cameraInfo.done(function(info) { self.showMotion(card, (info[data.camera_id] || {}).enabled); });
                 
                 card.appendTo($("#networkContainer").find(".cameraContainer"));
                 self.fitCards();
@@ -190,7 +195,79 @@
                         
                     }) .appendTo(ul);
                     
+                    self.addArmToggle(ul.children().last(), value.network_id);
                     self.onNetwork(value);
+                });
+            },
+            enumerable: false
+        },
+        // A lock in the location's tab: closed when armed; clicking it arms or disarms.
+        // Not shown if Blink's homescreen didn't say.
+        addArmToggle : {
+            value: function(tab, networkId)
+            {
+                homescreenData.done(function(home)
+                {
+                    var network = $.grep(home.networks || [], function(n) { return n.id == networkId; })[0];
+                    if(!network || network.armed === undefined) return;
+
+                    var icon = $("<i/>", {class: "arm fas"}).appendTo(tab);
+                    self.showArmed(icon, network.armed);
+                    icon.click(function(evt)
+                    {
+                        evt.stopPropagation();  // not a click on the tab
+                        if(icon.hasClass("busy")) return;
+                        var armed = !network.armed;
+                        icon.addClass("busy");
+                        self.presenter.setArmed(networkId, armed, function(ok)
+                        {
+                            if(ok) network.armed = armed;
+                            icon.removeClass("busy");
+                            self.showArmed(icon, network.armed);
+                        });
+                    });
+                });
+            },
+            enumerable: false
+        },
+        showArmed : {
+            value: function(icon, armed)
+            {
+                icon.toggleClass("armed", armed).toggleClass("fa-lock", armed).toggleClass("fa-lock-open", !armed)
+                    .attr("title", armed ? "Armed: click to disarm" : "Disarmed: click to arm");
+            },
+            enumerable: false
+        },
+        // The motion detection button: a bell when on, crossed out when off; hidden if Blink didn't say.
+        showMotion : {
+            value: function(card, enabled)
+            {
+                var button = card.find(".motion-button");
+                if(enabled === undefined) { button.hide(); return; }
+                button.show().toggleClass("off", !enabled)
+                      .attr("title", enabled ? "Motion detection on: click to turn off" : "Motion detection off: click to turn on");
+                button.find(".action").toggleClass("fa-bell", enabled).toggleClass("fa-bell-slash", !enabled);
+            },
+            enumerable: false
+        },
+        clickMotion : {
+            value: function(data)
+            {
+                cameraInfo.done(function(info)
+                {
+                    var camera = info[data.camera_id];
+                    if(!camera || camera.busy) return;  // busy: not the button's disabled, which a snapshot clears
+                    var enabled = !camera.enabled;
+                    camera.busy = true;
+                    $("#card" + data.camera_id).find(".motion-button").attr("disabled", true);
+                    self.presenter.setMotion(data.network_id, data.camera_id, enabled, function(ok)
+                    {
+                        camera.busy = false;
+                        if(ok) camera.enabled = enabled;
+                        var card = $("#card" + data.camera_id);  // the dashboard may have been redrawn since
+                        card.find(".motion-button").attr("disabled", false);
+                        self.showMotion(card, camera.enabled);
+                    });
                 });
             },
             enumerable: false

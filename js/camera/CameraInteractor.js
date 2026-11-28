@@ -207,6 +207,78 @@
             },
             enumerable: false
         },
+        // A POST that makes the Sync Module do something, then waits for it (the same calls as blinkpy).
+        // body: JSON, or none. Done when the command completes, or at once if Blink sent no command.
+        command : {
+            value: function(network, path, body, listener)
+            {
+				var self = this;
+				$.ajax
+				({
+					type: "POST",
+					url: "https://rest-" + credentials.region + "." + server + path,
+					data: body === undefined ? undefined : JSON.stringify(body),
+					contentType: body === undefined ? undefined : "application/json",
+					dataType: 'json',
+					beforeSend: function(xhr) {
+						xhr.setRequestHeader("Authorization", "Bearer " + credentials.token);
+					},
+					success: function (data)
+					{
+						if(data && data.id) self.waitCommand(network, data.id, listener, 30);
+						else listener.onSuccess(data);
+					},
+					error: function (jqxhr, textStatus, error)
+					{
+						listener.onError(jqxhr.responseJSON || {message: "Blink refused the change (" + jqxhr.status + ")"});
+					}
+				});
+            },
+            enumerable: false
+        },
+        waitCommand : {
+            value: function(network, command, listener, tries)
+            {
+				var self = this;
+				this.checkCommand(network, command, new blink.listeners.BaseDecisionListener(
+					function(status)
+					{
+						if(status.status_code && status.status_code != 908) listener.onError({message: "Sync Module command failed (" + status.status_code + ")"});
+						else if(status.complete) listener.onSuccess(status);
+						else if(tries <= 0) listener.onError({message: "Sync Module didn't respond in time"});
+						else setTimeout(function() { self.waitCommand(network, command, listener, tries - 1); }, 1000);
+					},
+					function(data)
+					{
+						listener.onError(data || {message: "Checking the Sync Module failed"});
+					}));
+            },
+            enumerable: false
+        },
+        // Arm or disarm a location (a Blink "network").
+        setArmed : {
+            value: function(network, armed, listener)
+            {
+				this.command(network, "/api/v1/accounts/" + credentials.account.id + "/networks/" + network + "/state/" + (armed ? "arm" : "disarm"), undefined, listener);
+            },
+            enumerable: false
+        },
+        // Turn a camera's motion detection on or off; minis and doorbells have their own calls.
+        setMotion : {
+            value: function(network, camera, enabled, listener)
+            {
+				var self = this;
+				cameraInfo.done(function(info)
+				{
+					var type = (info[camera] || {}).type;
+					var base = "/api/v1/accounts/" + credentials.account.id + "/networks/" + network;
+					if(/^(owl|hawk)$/.test(type)) self.command(network, base + "/owls/" + camera + "/config", {enabled: enabled}, listener);
+					else if(type == "lotus") self.command(network, base + "/doorbells/" + camera + "/" + (enabled ? "enable" : "disable"), undefined, listener);
+					else self.command(network, base + "/cameras/" + camera + "/" + (enabled ? "enable" : "disable"), undefined, listener);
+				});
+            },
+            enumerable: false
+        },
         // bling-proxy.py turns Blink's immis stream into HLS (this used to be Bling Desktop on :9192).
         requestJoin : {
             value: function(camera, live, listener)

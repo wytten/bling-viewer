@@ -148,6 +148,43 @@
             },
             enumerable: false
         },
+        // onDone(ok): ok false after an error (already shown).
+        setArmed : {
+            value: function(network, armed, onDone)
+            {
+                var self = this;
+
+                this.interactor.setArmed(network, armed, new blink.listeners.BaseDecisionListener(
+                    function(data)
+                    {
+                        onDone(true);
+                    },
+                    function(data)
+                    {
+                        self.cameraView.showError(data);
+                        onDone(false);
+                    }));
+            },
+            enumerable: false
+        },
+        setMotion : {
+            value: function(network, camera, enabled, onDone)
+            {
+                var self = this;
+
+                this.interactor.setMotion(network, camera, enabled, new blink.listeners.BaseDecisionListener(
+                    function(data)
+                    {
+                        onDone(true);
+                    },
+                    function(data)
+                    {
+                        self.cameraView.showError(data);
+                        onDone(false);
+                    }));
+            },
+            enumerable: false
+        },
         requestUnjoin : {
             value: function(camera)
             {

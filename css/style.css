@@ -535,3 +535,15 @@
   {
       color: #fff;
   }
+
+/* Four buttons: one row however narrow the card (its height doesn't allow two). */
+.camera .mdl-card__actions
+{
+    display: flex;
+}
+
+.camera .mdl-card__actions .mdl-button
+{
+    flex: 0 1 auto;
+    min-width: 0;
+}

@@ -190,6 +190,28 @@ class ActivityTest(unittest.TestCase):
         self.assertLess(a["top"], b["top"])
         self.assertGreater(a["width"] + 10, r["gridWidth"] - 4)
 
+    def test_arm_and_motion_toggles(self):
+        r = self.run_activity("empty", action="toggles")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["toasts"], [])
+        self.assertEqual(r["before"], {"armed": False, "armTitle": "Disarmed: click to arm",
+                                       "frontDoor": True, "frontDoorTitle": "Motion detection on: click to turn off",
+                                       "laundry": False, "activeTab": "All"})
+        self.assertEqual(r["busy"], {"arm": True, "motion": True})
+        self.assertEqual(r["changes"], ["POST /api/v1/accounts/1/networks/1/state/arm",
+                                        "POST /api/v1/accounts/1/networks/1/cameras/10/disable"])
+        # Changed once the Sync Module finished; the lock is not a click on its tab.
+        self.assertEqual(r["after"], {"armed": True, "armTitle": "Armed: click to disarm",
+                                      "frontDoor": False, "frontDoorTitle": "Motion detection off: click to turn on",
+                                      "laundry": False, "activeTab": "All"})
+
+    def test_failed_arm_keeps_the_state(self):
+        r = self.run_activity("armfail", action="toggles")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["toasts"], ["Sync Module command failed (999)"])
+        self.assertFalse(r["after"]["armed"])
+        self.assertFalse(r["after"]["frontDoor"])  # motion still changed
+
     def test_location_tabs_filter_the_clips(self):
         r = self.run_activity("locations", action="locations")
         self.assertEqual(r["errors"], [])

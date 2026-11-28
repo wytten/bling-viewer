@@ -28,3 +28,21 @@
 {
     margin-left: 0;
 }
+/* Cameras: a location's arm/disarm lock, in its tab. */
+.tabs > li .arm
+{
+    margin-left: 8px;
+    padding: 2px;
+    color: #898B8C;
+}
+
+.tabs > li .arm.armed
+{
+    color: #c62828;
+}
+
+.tabs > li .arm.busy
+{
+    opacity: .4;
+    cursor: wait;
+}
