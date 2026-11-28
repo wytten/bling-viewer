@@ -201,7 +201,7 @@
                     
                 }).appendTo(ul);
                 
-                $(".content").append("<div id='networkContainer'><div class='cameraContainer mdl-grid'></div></div>");
+                $("<div id='networkContainer'><div class='cameraContainer mdl-grid'></div></div>").insertBefore($("#tray"));
                 self.startRefresh();
                 
                 ul.prependTo($(".content"));
@@ -333,8 +333,11 @@
                 var sizer = $("<div/>", {id: "card-size"});
                 $("<label/>", {for: "camera_slider", text: "Card size"}).appendTo(sizer);
                 slider.appendTo(sizer);
-                sizer.appendTo($(".content"));
-                $("<div/>", {id: "refresh-countdown"}).appendTo($(".content"));  // the auto-refresh's next check
+                // The tray along the bottom: the auto-refresh's next check, and the card size.
+                // The cards go above it (#networkContainer is put before it), never under it.
+                var tray = $("<div/>", {id: "tray"}).appendTo($(".content"));
+                $("<div/>", {id: "refresh-countdown", title: "Check now"}).appendTo(tray).click(function() { self.refresh(); });
+                sizer.appendTo(tray);
                 slider.change(function()
                 {
                     self.cardWidth = Number($(this).val());  // chosen: stop fitting two across

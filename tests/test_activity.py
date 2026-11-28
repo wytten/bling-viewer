@@ -221,6 +221,12 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(r["errors"], [])
         self.assertEqual(r["statusRequests"], ["GET /network/1/camera/10"])
 
+    def test_refresh_on_clicking_the_countdown(self):
+        r = self.run_activity("armed", action="refresh", mode="click")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["statusRequests"], ["GET /network/1/camera/10"])
+        self.assertEqual(r["countdownAfter"], "Next check in 60s")
+
     def test_refresh_skips_a_hidden_card(self):
         r = self.run_activity("armed", action="refresh", mode="hidden")
         self.assertEqual(r["errors"], [])
@@ -244,6 +250,20 @@ class ActivityTest(unittest.TestCase):
         a, b = r["cards"][:2]
         self.assertLess(a["top"], b["top"])
         self.assertGreater(a["width"] + 10, r["gridWidth"] - 4)
+        # The cards are taller than the window: scrolled to the end, none is under the tray.
+        t = r["tray"]
+        self.assertTrue(t["overflows"])
+        self.assertEqual(t["bottom"], t["windowHeight"])
+        self.assertLessEqual(t["lastCardBottom"], t["top"])
+
+    def test_tray_at_the_bottom(self):
+        r = self.run_activity("empty", action="cameras")
+        self.assertEqual(r["errors"], [])
+        t = r["tray"]
+        self.assertFalse(t["overflows"])
+        self.assertEqual(t["bottom"], t["windowHeight"])  # at the bottom even with few cards
+        self.assertTrue(t["countdownLeftOfSize"])
+        self.assertRegex(t["countdownText"], r"^Next check in \d+s$")
 
     def test_arm_and_motion_toggles(self):
         r = self.run_activity("empty", action="toggles")

@@ -289,7 +289,8 @@
         if(action == "refresh")
         {
             // Motion gives Front door a new thumbnail; coming back to the tab refreshes the cards
-            // (mode "tab": picking a location tab does; "hidden": Front door's card isn't shown).
+            // (mode "tab": picking a location tab does; "click": clicking the countdown does;
+            // "hidden": Front door's card isn't shown).
             var thumbFetches = function(id) { return report.requests.filter(function(r) { return r.indexOf("/" + id + "/thumbnail/thumbnail.jpg") >= 0; }); };
             waitFor(function() { return thumbFetches(10).length && thumbFetches(11).length && $("#toast")[0].MaterialSnackbar; }, function()
             {
@@ -299,6 +300,7 @@
                 report.countdownBefore = $("#refresh-countdown").text();
                 if(mode == "hidden") $("#card10").hide();
                 if(mode == "tab") $(".content .tabs li").eq(1).click();
+                else if(mode == "click") $("#refresh-countdown").click();
                 else document.dispatchEvent(new Event("visibilitychange"));
                 var dot = function() { return $(".camera.checking").map(function() { return getComputedStyle($(this).find(".mdl-card__title")[0], "::before").backgroundColor; }).get(); };
                 report.dotsDuring = dot();
@@ -367,6 +369,18 @@
                 {
                     var grid = $("#networkContainer .cameraContainer");
                     report.gridWidth = grid.width();
+                    // The tray: at the bottom of the window, countdown left, card size right;
+                    // scrolled to the end, the last card stops above it.
+                    var content = $(".content")[0];
+                    content.scrollTop = content.scrollHeight;
+                    var rect = function(el) { return el.getBoundingClientRect(); };
+                    var tray = rect($("#tray")[0]);
+                    report.tray = {top: Math.round(tray.top), bottom: Math.round(tray.bottom), windowHeight: window.innerHeight,
+                                   overflows: content.scrollHeight > content.clientHeight,
+                                   lastCardBottom: Math.round(rect($(".demo-card-square").last()[0]).bottom),
+                                   countdownLeftOfSize: rect($("#refresh-countdown")[0]).right < rect($("#card-size")[0]).left,
+                                   countdownText: $("#refresh-countdown").text()};
+                    content.scrollTop = 0;
                     report.cards = $(".demo-card-square").map(function()
                     {
                         var r = this.getBoundingClientRect();

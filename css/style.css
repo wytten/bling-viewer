@@ -395,23 +395,55 @@
     background-position: center center; 
 }
 
+/* The cameras page: tabs, the cards, and the tray, which stays at the bottom of the
+   window (or of the page, when it's taller) without the cards scrolling under it. */
+.content:has(> #tray)
+{
+    display: flex;
+    flex-direction: column;
+}
+
+.content:has(> #tray) > *
+{
+    flex: none;
+}
+
+.content:has(> #tray) > #networkContainer
+{
+    flex: 1 0 auto;
+    margin-top: 0;  /* the tabs' margin: in a flex column the two don't collapse into one */
+}
+
+#tray
+{
+    position: sticky;
+    bottom: 0;
+    z-index: 2;  /* over the cards' shadows */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 5px 6px 15px;
+    background-color: #fff;
+    border-top: 1px solid rgba(0,0,0,.12);
+}
+
 #card-size
 {
-    position:fixed;
-    right: 5px;
-    bottom: 15px;
     display: flex;
     align-items: center;
 }
 
 #refresh-countdown
 {
-    position: fixed;
-    right: 15px;
-    bottom: 50px;
     font-size: 13px;
     color: rgba(0,0,0,.54);
     white-space: nowrap;
+    cursor: pointer;  /* click: check now */
+}
+
+#refresh-countdown:hover
+{
+    text-decoration: underline;
 }
 
 #card-size label
