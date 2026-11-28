@@ -298,6 +298,7 @@
                 document.dispatchEvent(new Event("visibilitychange"));
                 var dot = function() { return $(".camera.checking").map(function() { return getComputedStyle($(this).find(".mdl-card__title")[0], "::before").backgroundColor; }).get(); };
                 report.dotsDuring = dot();
+                setTimeout(function() { report.dotsAt300ms = dot(); }, 300);  // answered by then, still lit
                 setTimeout(function()
                 {
                     report.dotsAfter = dot();
@@ -306,7 +307,7 @@
                     report.thumbRequests = after.filter(function(r) { return /thumbnail\.jpg/.test(r); });
                     report.snapshots = after.filter(function(r) { return /^POST/.test(r); });
                     finish();
-                }, 500);
+                }, 800);
             });
             return;
         }

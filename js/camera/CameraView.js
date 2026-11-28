@@ -410,15 +410,18 @@
                     {
                         var card = $(this), old = card.data("camera");
                         if(!old || busy(card) || disarmed[old.network_id]) return;
-                        card.addClass("checking");  // a red dot while Blink is asked
+                        // A red dot while Blink is asked, lit at least half a second so it can be seen.
+                        card.addClass("checking");
+                        var lit = Date.now();
+                        var unlight = function() { setTimeout(function() { card.removeClass("checking"); }, Math.max(0, 500 - (Date.now() - lit))); };
                         self.presenter.getCamera(old.network_id, old.camera_id, old.name, function(data)
                         {
-                            card.removeClass("checking");
+                            unlight();
                             if(busy(card)) return;  // changed while asking
                             card.data("camera", data);
                             self.updateContent(card, data);
                             if(data.thumbnail != card.data("thumbnail")) self.getThumbnail(card, data, function() {});
-                        }, function() { card.removeClass("checking"); });
+                        }, unlight);
                     });
                 });
             },

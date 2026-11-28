@@ -209,6 +209,7 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(r["snapshots"], [])  # no camera is woken
         # A red dot on each card while it's being checked, gone after.
         self.assertEqual(r["dotsDuring"], ["rgb(229, 57, 53)"] * 2)
+        self.assertEqual(r["dotsAt300ms"], ["rgb(229, 57, 53)"] * 2)  # lit at least 500ms
         self.assertEqual(r["dotsAfter"], [])
 
     def test_refresh_skips_a_disarmed_location(self):
