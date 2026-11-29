@@ -33,7 +33,7 @@
                                                     "<a class='live-view-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='Start live view'>" +
                                                     "<i class='action fas fa-eye'></i>" +
                                                     "</a>" +
-                                                    "<a class='motion-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' style='display:none'>" +
+                                                    "<a class='motion-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect'>" +
                                                     "<i class='action fas fa-bell'></i>" +
                                                     "</a>" +
                                                     "<a class='more-info-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='More info'>" +
@@ -44,7 +44,8 @@
                 actions.find(".thumbnail-button").click(function(){self.requestThumbnail(data);});
                 actions.find(".live-view-button").click(function(){self.clickLiveView(data);});
                 actions.find(".more-info-button").click(function(){self.clickMoreInfo(data);});
-                actions.find(".motion-button").click(function(){self.clickMotion(data);});
+                // hidden until showMotion knows its state (from script: the CSP blocks style attributes)
+                actions.find(".motion-button").hide().click(function(){self.clickMotion(data);});
                 
                 var advancedData = "<ul>" + 
                                     "<li><span>Serial number:</span> " + data.serial + "</li>" +
