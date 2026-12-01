@@ -4,10 +4,9 @@
   "description": "Records the third-party libraries vendored under lib/ so dependency scanners can check them. Nothing is installed from npm; lib/ is what the page loads.",
   "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
-    "datatables.net": "1.10.18",
     "hls.js": "0.12.4",
-    "jquery": "3.1.1",
+    "jquery": "3.8.0",
     "material-design-lite": "1.2.1",
-    "moment": "2.16.0"
+    "moment": "2.31.0"
   }
 }
