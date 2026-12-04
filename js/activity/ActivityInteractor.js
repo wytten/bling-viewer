@@ -203,16 +203,16 @@
 				var self = this, base = this.localStoragePath(network, sync);
 				this.blink("POST", base + "/manifest/request", false, function(req)
 				{
-					var fetch = function(retry)
+					var poll = function(retry)
 					{
 						self.blink("GET", base + "/manifest/request/" + req.id, false, function(manifest)
 						{
 							if(manifest && manifest.clips) onSuccess(manifest);
 							else if(retry >= 3) onError({message: "Sync Module didn't return its clip list"});
-							else setTimeout(function() { fetch(retry + 1); }, 3000 * Math.pow(2, retry));
+							else setTimeout(function() { poll(retry + 1); }, 3000 * Math.pow(2, retry));
 						}, onError);
 					};
-					self.waitCommand(req.network_id || network, req.id, function() { fetch(0); }, onError);
+					self.waitCommand(req.network_id || network, req.id, function() { poll(0); }, onError);
 				}, onError);
             },
             enumerable: false
