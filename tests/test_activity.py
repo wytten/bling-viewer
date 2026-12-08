@@ -85,6 +85,19 @@ class ActivityTest(unittest.TestCase):
         self.assertIn("POST /api/v4/accounts/1/media?start_time=1970-01-01T00%3A00%3A00%2B0000&pagination_key=7713263795521425123",
                       r["requests"])
 
+    def test_empty_page_does_not_end_the_list(self):
+        r = self.run_activity("gap")
+        self.assertEqual(r["errors"], [])
+        self.assertIn("POST /api/v4/accounts/1/media?start_time=1970-01-01T00%3A00%3A00%2B0000&pagination_key=222",
+                      r["requests"])
+        self.assertEqual(r["items"], 2)
+
+    def test_empty_pages_stop_after_ten(self):
+        r = self.run_activity("endless")
+        self.assertEqual(r["errors"], [])
+        pages = [q for q in r["requests"] if q.startswith("POST /api/v4/accounts/1/media?")]
+        self.assertEqual(len(pages), 11)  # page 1, then ten empty ones
+
     NO_CLIPS = "No clips found in Blink's cloud storage or on a Sync Module."
 
     def test_no_clips_says_so(self):

@@ -48,6 +48,15 @@ You can also run the proxy by hand: `./bling-proxy.py [port]` (default 3000, lis
 
 It uses only the Python standard library.
 
+### Keeping up with blinkpy
+Nothing here imports blinkpy; its Blink calls are copied by hand (in `bling-proxy.py` and the
+`js/*/…Interactor.js` files), so its fixes have to be ported the same way. Up to date with
+**blinkpy [v0.26.0](https://github.com/fronzbot/blinkpy/releases/tag/v0.26.0)** (Dec 2026): what
+applies here is the live view token in the immis header (PR #1309), the v4 clip list (PR #1339)
+and paging past empty clip pages. To catch up, look through
+`git log v0.26.0..dev -- blinkpy/auth.py blinkpy/api.py blinkpy/livestream.py blinkpy/sync_module.py blinkpy/camera.py`
+in blinkpy, then update the version here.
+
 ### Behind a reverse proxy
 The viewer can also be served under a path, e.g. `https://example.com/blink/` with Apache
 forwarding `/blink/` to the proxy on `127.0.0.1`. Its URLs are relative to the page, and the

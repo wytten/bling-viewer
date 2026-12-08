@@ -66,6 +66,12 @@
                               media: "https://rest-u000.immedia-semi.com/api/v4/accounts/1/media/EVM-1/video/contents"},
                              {id: 105, created_at: new Date(Date.now() - 9 * 60000).toISOString(), deleted: false,
                               device_name: "Front door", type: "video", media: null}]}},
+        // Page 2 has no clips but a key to page 3, which has one.
+        gap: {cloud: {media: [clip(101, 5, "Front door")]},
+              pages: {"7713263795521425123": {pagination_key: "222", media: []},
+                      "222": {pagination_key: null, media: [clip(102, 60, "Laundry")]}}},
+        // Every later page is empty with a new key.
+        endless: {cloud: {media: [clip(101, 5, "Front door")]}, endless: true},
         // Arming fails on the Sync Module (the command reports an error).
         armfail: {cloud: noCloud, armFails: true},
         // The location armed.
@@ -133,7 +139,8 @@
         // The v4 clip list: page 1, then (its 64-bit pagination_key) an empty last page.
         ["POST", /\/api\/v4\/accounts\/1\/media\?start_time=[^&]+(?:&pagination_key=(\w+))?$/, function(m)
         {
-            if(m[1]) return {pagination_key: null, page_size: 200, media: []};
+            if(m[1] && fixture.endless) return {pagination_key: String(count("endless") + 1000), page_size: 200, media: []};
+            if(m[1]) return $.extend({page_size: 200}, (fixture.pages || {})[m[1]] || {pagination_key: null, media: []});
             if(mediaPage1 === null) return {status: 500, body: {message: "Internal Server Error"}};
             return $.extend({pagination_key: "7713263795521425123", page_size: 200, moment_gap_time: 45, smart_video_descriptions: null}, mediaPage1);
         }],

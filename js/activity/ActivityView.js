@@ -58,6 +58,7 @@
                 this.network = null;  // the location (network_id) shown; null: all
                 var sources = 2;  // cloud page 1 and Sync Module local storage
                 self.nextKey = null;  // the next page of cloud clips (Blink's pagination_key)
+                self.emptyPages = 0;  // cloud pages in a row with no clips
                 var cloudMore = true;
                 var loading = false;
 
@@ -242,8 +243,11 @@
                         });
                     });
 
+                    // A page can come back with no clips but a key to more (blinkpy keeps going, for
+                    // up to 10 empty pages in a row): stop only at no key, the same key, or that many.
+                    self.emptyPages = media.length ? 0 : (self.emptyPages || 0) + 1;
                     self.nextKey = data.pagination_key;
-                    done((data.media || []).length > 0 && data.pagination_key != null);
+                    done(data.pagination_key != null && data.pagination_key !== key && self.emptyPages < 10);
                   });
                 },
                 function() { done(false); });
