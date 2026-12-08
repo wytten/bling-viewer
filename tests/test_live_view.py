@@ -131,7 +131,8 @@ class LiveViewTest(unittest.TestCase):
     def start_request(self, fake, **overrides):
         body = {"camera_id": 555, "network_id": 1, "serial": "G8T1ABCDEF",
                 "server": f"immis://127.0.0.1:{fake.port}/CONN1234567890__IMDS_x?client_id=42",
-                "command_id": None, "polling_interval": 15, "token": "x", "region": "u022"}
+                "command_id": None, "polling_interval": 15, "token": "x", "region": "u022",
+                "liveview_token": "LVTOKEN123"}
         body.update(overrides)
         return body
 
@@ -156,6 +157,13 @@ class LiveViewTest(unittest.TestCase):
         self.assertEqual(h[102:118].rstrip(b"\0"), b"CONN1234567890")
         self.assertEqual(h[118:], b"\x00\x00\x00\x01")
 
+    def test_auth_header_carries_liveview_token(self):
+        h = bp.immis_auth_header("G8T1ABCDEF", "42", "CONN1234567890", "LVTOKEN123")
+        self.assertEqual(len(h), 122)
+        self.assertEqual(h[30:34], (64).to_bytes(4, "big"))
+        self.assertEqual(h[34:98], b"LVTOKEN123".ljust(64, b"\0"))
+        self.assertEqual(h[98:102], (16).to_bytes(4, "big"))
+
     def test_stream_to_hls_and_stop(self):
         fake = FakeImmisServer(self.workdir)
         fake.start()
@@ -164,7 +172,7 @@ class LiveViewTest(unittest.TestCase):
         self.assertEqual(resp, {"camera_id": 555, "url": "live/555/index.m3u8"})
 
         # The proxy authenticated the way Blink expects.
-        self.assertEqual(fake.header, bp.immis_auth_header("G8T1ABCDEF", "42", "CONN1234567890"))
+        self.assertEqual(fake.header, bp.immis_auth_header("G8T1ABCDEF", "42", "CONN1234567890", "LVTOKEN123"))
 
         # A playable HLS stream appears.
         segments = []

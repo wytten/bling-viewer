@@ -550,13 +550,15 @@ streams = {}    # camera id -> LiveStream
 streams_lock = threading.Lock()
 
 
-def immis_auth_header(serial, client_id, conn_id):
+def immis_auth_header(serial, client_id, conn_id, liveview_token=""):
+    """The immis auth packet.  liveview_token is the one Blink's live view response gave
+    (blinkpy PR #1309: the Blink app sends it; sent as nulls, some servers close with InvalidToken)."""
     def field(s, size):
         b = s.encode()[:size].ljust(size, b"\x00")
         return len(b).to_bytes(4, "big") + b
     return (bytes([0x00, 0x00, 0x00, 0x28]) + field(serial, 16)
             + int(client_id).to_bytes(4, "big") + bytes([0x01, 0x08])
-            + (64).to_bytes(4, "big") + bytes(64)
+            + field(liveview_token, 64)
             + field(conn_id, 16) + bytes([0x00, 0x00, 0x00, 0x01]))
 
 
@@ -567,6 +569,7 @@ class LiveStream:
         self.command_id = req.get("command_id")
         self.poll_every = max(int(req.get("polling_interval") or 15), 5)
         self.serial = str(req.get("serial") or "")
+        self.liveview_token = str(req.get("liveview_token") or "")
         self.token = str(req["token"])
         self.base = f"https://rest-{req['region']}.immedia-semi.com"
         if not ALLOWED_HOST.search(urlsplit(self.base).hostname or ""):
@@ -602,7 +605,7 @@ class LiveStream:
         try:
             raw = socket.create_connection((self.target.hostname, self.target.port or 443), timeout=15)
             self.sock = ctx.wrap_socket(raw, server_hostname=self.target.hostname)
-            self.sock.sendall(immis_auth_header(self.serial, client_id, conn_id))
+            self.sock.sendall(immis_auth_header(self.serial, client_id, conn_id, self.liveview_token))
         except OSError as e:
             self.stop()
             raise ApiError(f"Cannot connect to live view server: {e}", 502)

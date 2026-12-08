@@ -295,6 +295,7 @@
 						data: JSON.stringify({
 							camera_id: camera, network_id: live.network_id, serial: (info[camera] || {}).serial,
 							server: live.server, command_id: live.command_id, polling_interval: live.polling_interval,
+							liveview_token: live.liveview_token || live.liveViewToken,
 							token: credentials.token, region: credentials.region
 						}),
 						dataType: 'json',
