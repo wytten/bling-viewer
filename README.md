@@ -112,6 +112,20 @@ forgets it there.)
 The proxy also remembers the last email that signed in (`last-login.json` in the same directory) and
 fills it into the login form.
 
+### "A new device has been used to sign into your Blink account"
+Blink emails this when a sign-in comes from a device it doesn't know, and the proxy's sign-ins
+look like an iPhone. Blink only allows its OAuth sign-in for its own apps, so the proxy presents
+itself as the iOS app (`client_id` `ios` and an iPhone user agent; see `bling-proxy.py`). The
+email therefore names an iPhone model you may not own (e.g. "iPhone 15 Pro"), and its IP address
+is the public address of the machine running the proxy: your home connection if it runs at home.
+A device that isn't remembered (see above) is new each time, so expect one of these emails for
+every sign-in without the box ticked.
+
+To tell such an email from a real intrusion: its time should match a sign-in in the proxy's log
+(`POST /auth/login`, then `POST /auth/verify` for the PIN), and its IP address should be the proxy
+machine's public one (e.g. `curl https://api.ipify.org` there). A device Blink doesn't know also
+had to enter the 2FA PIN Blink sent you, which only you should have. If the time or address doesn't match, change your Blink password.
+
 ## Tests
 ```sh
 python3 -m unittest discover tests
