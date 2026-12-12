@@ -134,7 +134,7 @@
             return new Blob(["fake mp4"], {type: "video/mp4"});
         }],
         [/\/network\/1\/camera\/(\d+)$/, function(m) { return {camera_status: {camera_id: +m[1], network_id: 1,
-            thumbnail: thumbs[m[1]] || "1700000000", temperature: 60, battery_state: "ok", updated_at: new Date().toISOString()}}; }],
+            thumbnail: thumbs[m[1]] || "1700000000", temperature: 60, battery_voltage: 165, updated_at: new Date().toISOString()}}; }],
         [/\/network\/1$/, {network: {id: 1, name: "Home"}, devicestatus: [{id: 10, name: "Front door", type: "white"}]}],
         // The v4 clip list: page 1, then (its 64-bit pagination_key) an empty last page.
         ["POST", /\/api\/v4\/accounts\/1\/media\?start_time=[^&]+(?:&pagination_key=(\w+))?$/, function(m)

@@ -136,15 +136,10 @@
                 }
                 else
                 {
-                    var batteryTitle = data.battery_state + ", voltage " + data.battery_voltage + " (" + moment(data.battery_check_time).fromNow() + ")";
-                    if(data.battery_state == "ok")
-                    {
-                        icons += "<i class='fas fa-battery-full' title='" + batteryTitle + "'></i>";
-                    }
-                    else
-                    {
-                        icons += "<i class='fas fa-battery-quarter' title='" + batteryTitle + "'></i>";
-                    }
+                    var batteryTitle = "Voltage " + data.battery_voltage + (data.battery_check_time ? " (" + moment(data.battery_check_time).fromNow() + ")" : "");
+                    // Blink sends no battery state, only a voltage: about 165 on fresh batteries.
+                    var level = data.battery_voltage > 125 ? "full" : "quarter";
+                    icons += "<i class='fas fa-battery-" + level + "' title='" + batteryTitle + "'></i>";
                 }
                     
                 var temperature;
