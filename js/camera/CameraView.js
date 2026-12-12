@@ -136,13 +136,14 @@
                 }
                 else
                 {
+                    var batteryTitle = data.battery_state + ", voltage " + data.battery_voltage + " (" + moment(data.battery_check_time).fromNow() + ")";
                     if(data.battery_state == "ok")
                     {
-                        icons += "<i class='fas fa-battery-full' title='" + data.battery_state + " (" + moment(data.battery_check_time).fromNow() + ")'></i>";
+                        icons += "<i class='fas fa-battery-full' title='" + batteryTitle + "'></i>";
                     }
                     else
                     {
-                        icons += "<i class='fas fa-battery-quarter' title='" + data.battery_state + " (" + moment(data.battery_check_time).fromNow() + ")'></i>";
+                        icons += "<i class='fas fa-battery-quarter' title='" + batteryTitle + "'></i>";
                     }
                 }
                     
