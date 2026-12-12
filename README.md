@@ -92,6 +92,10 @@ Besides the proxy, the viewer itself was updated for Blink's current API:
   `<camera> <date time>.mp4` (a clip already fetched for playing isn't uploaded again).
 * Live view uses Blink's v6 endpoint (v2 for Minis and doorbells) and the proxy instead of Bling
   Desktop.
+* While live view plays, the record button records it in the browser (up to 5 minutes; it stops
+  with live view too) and shares the clip (the share sheet, where the browser has one for files)
+  or downloads it as `<camera> <date time>.mp4`, or `.webm` in Firefox. Chrome and Edge record
+  the sound too; Safari and Firefox record only the picture.
 * Buttons and icons have tooltips.
 
 ## Security

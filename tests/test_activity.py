@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -55,6 +56,57 @@ class ActivityTest(unittest.TestCase):
         m = re.search(r'<pre id="test-result">(.*?)</pre>', dom, re.S)
         self.assertIsNotNone(m, "harness produced no result")
         return json.loads(html.unescape(m.group(1)))
+
+    def run_activity_realtime(self, fixture, action="", mode="", wait=30):
+        """run_activity in real time, for what virtual time can't fast-forward (MediaRecorder):
+        Chrome driven over --remote-debugging-pipe (fds 3 and 4, NUL-separated JSON)."""
+        profile = tempfile.mkdtemp(prefix="bling-activity-test-")
+        to_chrome, from_chrome = os.pipe(), os.pipe()
+
+        def pipes():
+            os.dup2(to_chrome[0], 3)
+            os.dup2(from_chrome[1], 4)
+        chrome = subprocess.Popen(
+            [CHROME, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+             f"--user-data-dir={profile}", "--remote-debugging-pipe", "about:blank"],
+            preexec_fn=pipes, close_fds=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        os.close(to_chrome[0])
+        os.close(from_chrome[1])
+        state = {"id": 0, "buf": b""}
+
+        def send(method, params, session=None):
+            state["id"] += 1
+            msg = {"id": state["id"], "method": method, "params": params, **({"sessionId": session} if session else {})}
+            os.write(to_chrome[1], json.dumps(msg).encode() + b"\0")
+            while True:
+                while b"\0" not in state["buf"]:
+                    chunk = os.read(from_chrome[0], 65536)
+                    if not chunk:
+                        raise RuntimeError("Chrome closed its pipe")
+                    state["buf"] += chunk
+                line, state["buf"] = state["buf"].split(b"\0", 1)
+                reply = json.loads(line)
+                if reply.get("id") == state["id"]:
+                    return reply.get("result", {})
+        try:
+            url = f"{self.base}/tests/activity_harness.html?fixture={fixture}&action={action}&mode={mode}"
+            target = send("Target.createTarget", {"url": url})["targetId"]
+            session = send("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+            deadline = time.monotonic() + wait
+            while time.monotonic() < deadline:
+                time.sleep(0.5)
+                result = send("Runtime.evaluate", {"expression":
+                              "(document.getElementById('test-result') || {}).textContent || ''"}, session)
+                text = result.get("result", {}).get("value")
+                if text:
+                    return json.loads(text)
+            self.fail("harness produced no result")
+        finally:
+            chrome.kill()
+            chrome.wait()
+            os.close(to_chrome[1])
+            os.close(from_chrome[0])
+            shutil.rmtree(profile, ignore_errors=True)
 
     def test_lists_clips(self):
         r = self.run_activity("clips")
@@ -277,6 +329,22 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(t["bottom"], t["windowHeight"])  # at the bottom even with few cards
         self.assertTrue(t["countdownLeftOfSize"])
         self.assertRegex(t["countdownText"], r"^Next check in \d+s$")
+
+    def test_record_live_view(self):
+        # Chrome records the video element; "canvas" is the fallback for browsers without
+        # HTMLMediaElement.captureStream (Safari, Firefox).
+        for mode in ("", "canvas"):
+            with self.subTest(mode=mode or "captureStream"):
+                r = self.run_activity_realtime("empty", action="record", mode=mode)
+                self.assertEqual(r["errors"], [])
+                self.assertEqual(r["toasts"], [])
+                self.assertFalse(r["shownBeforeLive"])
+                self.assertEqual(r["recording"], {"title": "Stop recording", "stop": True})
+                self.assertEqual(r["stopped"], {"title": "Record live view", "circle": True})
+                self.assertEqual(len(r["downloads"]), 1)
+                d = r["downloads"][0]
+                self.assertEqual(d["href"], "blob")
+                self.assertRegex(d["name"], r"^Front door \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.(mp4|webm)$")
 
     def test_arm_and_motion_toggles(self):
         r = self.run_activity("empty", action="toggles")

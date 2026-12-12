@@ -368,6 +368,46 @@
             });
             return;
         }
+        if(action == "record")
+        {
+            // Front door's live view stood in for by a canvas stream (no HLS here); record it
+            // for a moment and report the download (mode "canvas": as a browser without
+            // HTMLMediaElement.captureStream, like Safari).
+            if(mode == "canvas") delete HTMLMediaElement.prototype.captureStream;
+            var card = function() { return $("#card10"); };
+            var button = function() { return card().find(".record-button"); };
+            waitFor(function() { return card().length && $("#toast")[0].MaterialSnackbar; }, function()
+            {
+                $("#toast")[0].MaterialSnackbar.showSnackbar = function(d) { report.toasts.push(d.message); };
+                report.shownBeforeLive = button().is(":visible");
+                var source = document.createElement("canvas");
+                source.width = 320; source.height = 180;
+                var paint = source.getContext("2d"), frame = 0;
+                var painter = setInterval(function() { paint.fillStyle = frame++ % 2 ? "red" : "blue"; paint.fillRect(0, 0, 320, 180); }, 33);
+                var video = card().find("video");
+                video.show();
+                video[0].muted = true;
+                video[0].srcObject = source.captureStream(30);
+                video[0].play();
+                button().show();
+                waitFor(function() { return video[0].videoWidth > 0; }, function()
+                {
+                    button().click();
+                    report.recording = {title: button().attr("title"), stop: button().find(".action").hasClass("fa-stop")};
+                    setTimeout(function()
+                    {
+                        button().click();
+                        waitFor(function() { return report.downloads.length || report.toasts.length; }, function()
+                        {
+                            clearInterval(painter);
+                            report.stopped = {title: button().attr("title"), circle: button().find(".action").hasClass("fa-circle")};
+                            finish();
+                        });
+                    }, 1500);
+                });
+            });
+            return;
+        }
         if(action == "cameras")
         {
             waitFor(function() { return $(".demo-card-square").length >= 2 && $("#camera_slider")[0].MaterialSlider; }, function()

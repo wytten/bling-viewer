@@ -33,6 +33,9 @@
                                                     "<a class='live-view-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='Start live view'>" +
                                                     "<i class='action fas fa-eye'></i>" +
                                                     "</a>" +
+                                                    "<a class='record-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='Record live view'>" +
+                                                    "<i class='action fas fa-circle'></i>" +
+                                                    "</a>" +
                                                     "<a class='motion-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect'>" +
                                                     "<i class='action fas fa-bell'></i>" +
                                                     "</a>" +
@@ -44,6 +47,8 @@
                 actions.find(".thumbnail-button").click(function(){self.requestThumbnail(data);});
                 actions.find(".live-view-button").click(function(){self.clickLiveView(data);});
                 actions.find(".more-info-button").click(function(){self.clickMoreInfo(data);});
+                // only while live view plays (hidden from script: the CSP blocks style attributes)
+                actions.find(".record-button").hide().click(function(){self.clickRecord(data);});
                 // hidden until showMotion knows its state (from script: the CSP blocks style attributes)
                 actions.find(".motion-button").hide().click(function(){self.clickMotion(data);});
                 
@@ -578,6 +583,132 @@
             },
             enumerable: false
         },
+        clickRecord : {
+            value: function(data)
+            {
+                var card = $("#card" + data.camera_id);
+                var recording = card.data("recording");
+                if(recording) recording.stop();
+                else self.startRecording(card, data);
+            },
+            enumerable: false
+        },
+        // Record the live view in the browser, then share the clip (the share sheet, where the
+        // browser has one for files) or download it as "<camera> <date time>.mp4". MP4 where
+        // the browser can make it (Safari, Chrome 126+), else WebM (Firefox). Chrome and Edge
+        // record the video element itself, sound included; the others record a canvas copy of
+        // the picture, without sound. Stopped after MAX_RECORDING_MS, or with live view.
+        startRecording : {
+            value: function(card, data)
+            {
+                var MAX_RECORDING_MS = 5 * 60 * 1000;
+                var video = card.find("video")[0];
+                var button = card.find(".record-button");
+                var type = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"]
+                    .filter(function(t) { return MediaRecorder.isTypeSupported(t); })[0];
+                var capture, recorder;
+                try
+                {
+                    capture = self.captureVideo(video);
+                    recorder = new MediaRecorder(capture.stream, type ? {mimeType: type} : {});
+                }
+                catch(e)
+                {
+                    if(capture) capture.stop();
+                    self.showError({message: "Can't record live view: " + e.message});
+                    return;
+                }
+
+                var chunks = [];
+                var started = new Date();
+                var recording = {
+                    stop: function() { if(recorder.state != "inactive") recorder.stop(); }
+                };
+                var limit = setTimeout(recording.stop, MAX_RECORDING_MS);
+                recorder.ondataavailable = function(e) { if(e.data.size) chunks.push(e.data); };
+                recorder.onstop = function()
+                {
+                    clearTimeout(limit);
+                    capture.stop();
+                    card.removeData("recording");
+                    button.removeClass("live").attr("title", "Record live view");
+                    button.find(".action").removeClass("fa-stop").addClass("fa-circle");
+
+                    if(!chunks.length) { self.showError({message: "Nothing was recorded"}); return; }
+                    var mime = (recorder.mimeType || type || "video/webm").split(";")[0];
+                    var name = (data.name || "Blink") + " " + moment(started).format("YYYY-MM-DD HH.mm.ss");
+                    self.saveRecording(new Blob(chunks, {type: mime}),
+                        name.replace(/[\\/:*?"<>|]+/g, "_") + (/mp4/.test(mime) ? ".mp4" : ".webm"));
+                };
+                recorder.onerror = function(e)
+                {
+                    self.showError({message: "Recording failed: " + ((e.error && e.error.message) || "unknown error")});
+                    recording.stop();
+                };
+
+                recorder.start(1000);  // a chunk a second, so stopping has little left to wait for
+                card.data("recording", recording);
+                button.addClass("live").attr("title", "Stop recording");
+                button.find(".action").removeClass("fa-circle").addClass("fa-stop");
+            },
+            enumerable: false
+        },
+        // A MediaStream of the video: {stream, stop}.
+        captureVideo : {
+            value: function(video)
+            {
+                if(video.captureStream)
+                {
+                    var own = video.captureStream();
+                    return {stream: own, stop: function() {}};  // its tracks end with the element's source
+                }
+
+                // Safari and Firefox (whose mozCaptureStream mutes the page): copy frames to a canvas.
+                if(!video.videoWidth) throw new Error("the video hasn't started");
+                var canvas = document.createElement("canvas");
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                var context = canvas.getContext("2d");
+                var running = true;
+                (function draw()
+                {
+                    if(!running) return;
+                    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    requestAnimationFrame(draw);  // pauses while the tab is hidden, and so does the copy
+                })();
+                var stream = canvas.captureStream(30);
+                return {stream: stream, stop: function()
+                {
+                    running = false;
+                    stream.getTracks().forEach(function(track) { track.stop(); });
+                }};
+            },
+            enumerable: false
+        },
+        saveRecording : {
+            value: function(blob, name)
+            {
+                var download = function()
+                {
+                    var url = URL.createObjectURL(blob);
+                    var a = $("<a/>", {href: url, download: name}).appendTo("body");
+                    a[0].click();
+                    a.remove();
+                    setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+                };
+
+                var file = new File([blob], name, {type: blob.type});
+                if(navigator.canShare && navigator.canShare({files: [file]}))
+                {
+                    navigator.share({files: [file], title: name}).catch(function(e)
+                    {
+                        if(e.name != "AbortError") download();  // not cancelled: share wasn't allowed, say
+                    });
+                }
+                else download();
+            },
+            enumerable: false
+        },
         onRequestLiveView : {
             value: function(data, camera_id)
             {
@@ -601,7 +732,12 @@
                 button.attr("disabled", false);
                 button.removeClass("live").attr("title", "Start live view");
                 button.find(".action").removeClass("fa-eye-slash").addClass("fa-eye");
-                
+
+                // a recording in progress is saved with what it has
+                var recording = card.data("recording");
+                if(recording) recording.stop();
+                card.find(".record-button").hide();
+
                 video.hide();
                 
                 video[0].pause();
@@ -635,6 +771,7 @@
                     hls.on(Hls.Events.MANIFEST_PARSED,function()
                     {
                       video[0].play();
+                      if(window.MediaRecorder) card.find(".record-button").show();
                     });
                     hls.on(Hls.Events.ERROR, function (event, data)
                     {
