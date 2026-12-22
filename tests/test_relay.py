@@ -52,6 +52,10 @@ class EchoHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.do_GET()
+
     def log_message(self, *a):
         pass
 
@@ -110,6 +114,16 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(status, 200)
         sent = {k.lower() for k in json.loads(body)["headers"]}
         self.assertNotIn("authorization", sent)
+
+    def test_media_delete_logs_the_ids(self):
+        logged = []
+        bp.Handler.log_message = lambda self, fmt, *a: logged.append(fmt % a)
+        body = b'{"media_list":[7721445458609495821,7721448770531987149]}'
+        req = urllib.request.Request(self.base + "/" + self.upstream_url + "/api/v1/accounts/1/media/delete",
+                                     data=body, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            self.assertEqual(r.status, 200)
+        self.assertIn("  deleted media: 7721445458609495821,7721448770531987149", logged)
 
     def test_merged_slashes_still_relay(self):
         status, _, body = self.get("/" + self.upstream_url.replace("://", ":/") + "/api/x")

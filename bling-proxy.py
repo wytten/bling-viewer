@@ -878,6 +878,11 @@ class Handler(SimpleHTTPRequestHandler):
         with resp:
             data = resp.read()
             self.log_request(resp.status, len(data))  # include the body size in the log
+            if body and urlsplit(url).path.endswith("/media/delete"):
+                # Which clips went: their ids aren't secret, and the log is the only record.
+                ids = re.search(rb'"media_list"\s*:\s*\[([^\]]*)\]', body)
+                self.log_message("  deleted media: %s",
+                                 ids.group(1).decode("ascii", "replace") if ids else "(no media_list)")
             if DEBUG and "json" in (resp.headers.get("Content-Type") or "") and len(data) <= 2000:
                 self.log_message("  body: %s", data.decode("utf-8", "replace"))
             self.send_response_only(resp.status)

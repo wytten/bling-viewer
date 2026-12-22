@@ -337,7 +337,8 @@
                     clip.play(function(src)
                     {
                         if(!li.hasClass("selected")) return;  // another clip was picked meanwhile
-                        $(".videoContainer").html($("<video controls autoplay/>").attr("src", src));
+                        // nodownload: the browser's own Download saves "download.mp4"; the clip's icon names it
+                        $(".videoContainer").html($("<video controls autoplay controlsList='nodownload'/>").attr("src", src));
                     },
                     function(error)
                     {
