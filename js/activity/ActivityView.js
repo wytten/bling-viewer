@@ -302,12 +302,6 @@
                     var thumbnail = $("<div/>", {class: "videoThumbnail" + (clip.local ? " local" : "")});
                     if(css) thumbnail.css("background-image", css);
                     else thumbnail.html("<i class='fas fa-hdd' title='Sync Module local storage'></i>");
-                    // Every clip: saving the player's video ("Save video as") can only suggest "download"
-                    $("<i class='download fas fa-download' title='Download clip'></i>").appendTo(thumbnail).click(function(evt)
-                    {
-                        evt.stopPropagation();  // don't also play it
-                        self.downloadClip(clip, $(this));
-                    });
                     thumbnail.appendTo(container);
                     label.prependTo(thumbnail);
                 };
@@ -335,8 +329,12 @@
                     clip.play(function(src)
                     {
                         if(!li.hasClass("selected")) return;  // another clip was picked meanwhile
-                        // nodownload: the browser's own Download saves "download.mp4"; the thumbnail's icon names it
-                        $(".videoContainer").html($("<video controls autoplay controlsList='nodownload'/>").attr("src", src));
+                        // The player's own Download (its ⋮ menu) can only save "download.mp4", and a page
+                        // can't add to that menu: hide it, and put a download link over the video instead.
+                        $(".videoContainer").empty().append(
+                            $("<video controls autoplay controlsList='nodownload'/>").attr("src", src),
+                            $("<a class='download' title='Download clip'><i class='fas fa-download'></i></a>")
+                                .attr({href: src, download: self.clipFileName(clip)}));
                     },
                     function(error)
                     {
@@ -375,28 +373,12 @@
             },
             enumerable: false
         },
-        // Save a clip as "<camera> <date time>.mp4".
-        downloadClip : {
-            value: function(clip, icon)
+        // A clip's download name: "<camera> <date time>.mp4".
+        clipFileName : {
+            value: function(clip)
             {
-                if(icon.hasClass("fa-spinner")) return;  // already fetching
-                icon.removeClass("fa-download").addClass("fa-spinner fa-spin").attr("title", clip.local ? "Fetching clip from the Sync Module…" : "Fetching clip…");
-                var restore = function() { icon.removeClass("fa-spinner fa-spin").addClass("fa-download").attr("title", "Download clip"); };
-
-                clip.play(function(url)
-                {
-                    var name = ((clip.name || "Blink") + " " + moment(clip.created_at).format("YYYY-MM-DD HH.mm.ss"))
-                        .replace(/[\\/:*?"<>|]+/g, "_") + ".mp4";
-                    var a = $("<a/>", {href: url, download: name}).appendTo("body");
-                    a[0].click();
-                    a.remove();
-                    restore();
-                },
-                function(error)
-                {
-                    restore();
-                    self.showError(error);
-                });
+                return ((clip.name || "Blink") + " " + moment(clip.created_at).format("YYYY-MM-DD HH.mm.ss"))
+                    .replace(/[\\/:*?"<>|]+/g, "_") + ".mp4";
             },
             enumerable: false
         },

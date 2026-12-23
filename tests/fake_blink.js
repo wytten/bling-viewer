@@ -5,7 +5,7 @@
 {
     var params = new URLSearchParams(location.search);
     var fixtureName = params.get("fixture") || "empty";
-    var action = params.get("action");  // "download": click every clip's download icon;
+    var action = params.get("action");  // "download": play every clip and click the player's download link;
                                         // "signout": click Sign out, then report the login form;
                                         // "cameras": stay on the cameras and report their cards;
                                         // "locations": on Activity, click each location tab;
@@ -227,6 +227,7 @@
         report.clips = $("ul.activity li").map(function() { return $(this).attr("title"); }).get();
         report.localTiles = $("ul.activity .videoThumbnail.local").length;
         report.selected = $("ul.activity li.selected").attr("title") || null;
+        report.thumbnailIcons = $(".videoThumbnail .download").length;
         report.videoSrc = ($(".videoContainer video").attr("src") || "").replace(/^(blob|data):.*/, "$1:...");
         report.tableText = $.trim($(".tableContainer").text());
         report.videoText = $.trim($(".videoContainer").text());
@@ -542,10 +543,19 @@
                 }
                 if(action != "download") { setTimeout(finish, 300); return; }
                 report.requestsBeforeDownload = report.requests.length;
-                var icons = $(".videoThumbnail .download");
-                icons.each(function() { $(this).click(); });
-                waitFor(function() { return report.downloads.length >= icons.length || report.toasts.length; },
-                        function() { setTimeout(finish, 300); });
+                var clips = $("ul.activity li");
+                var next = function(i)
+                {
+                    if(i >= clips.length || report.toasts.length) { setTimeout(finish, 300); return; }
+                    clips.eq(i).click();  // swaps the player for a progress bar at once
+                    waitFor(function() { return $(".videoContainer a.download").length || report.toasts.length; }, function()
+                    {
+                        var link = $(".videoContainer a.download")[0];
+                        if(link) link.click();
+                        next(i + 1);
+                    });
+                };
+                next(0);
             });
         });
     });

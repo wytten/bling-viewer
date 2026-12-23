@@ -205,10 +205,10 @@ class ActivityTest(unittest.TestCase):
         # Laundry (5002) was already fetched to play it, so only Front door (5001) is requested now.
         after = [q for q in r["requests"][r["requestsBeforeDownload"]:] if "clip/request" in q]
         self.assertEqual([q.rsplit("/", 1)[1] for q in after], ["5001", "5001"])  # POST then GET
-        self.assertTrue(r["selected"].startswith("Laundry – "), r["selected"])  # download clicks didn't switch clips
+        self.assertEqual(r["thumbnailIcons"], 0, "download belongs on the player, not the thumbnails")
 
     def test_download_cloud_clips(self):
-        # Named like local ones: saving the player's video could only suggest "download".
+        # Named like local ones: the player's own Download could only save "download.mp4".
         r = self.run_activity("clips", action="download")
         self.assertEqual(r["errors"], [])
         self.assertEqual(r["toasts"], [])
