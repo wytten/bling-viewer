@@ -218,6 +218,26 @@ class ActivityTest(unittest.TestCase):
         self.assertRegex(names[2], r"^Laundry \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.mp4$")
         self.assertTrue(all(d["href"] == "data" for d in r["downloads"]))
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_download_link_sits_on_the_picture(self):
+        # A 16:9 clip in a taller player has bars above and below it; the link goes just
+        # inside the picture's top right corner, not on the bar.
+        clip = os.path.join(ROOT, "tests", "picture.mp4")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=white:s=320x180:d=1",
+                        "-pix_fmt", "yuv420p", clip], check=True)
+        try:
+            r = self.run_activity("clips", action="picture")
+        finally:
+            os.remove(clip)
+        self.assertEqual(r["errors"], [])
+        p, v = r["picture"], r["picture"]["video"]
+        scale = min(v["width"] / p["videoWidth"], v["height"] / p["videoHeight"])
+        top = v["top"] + (v["height"] - p["videoHeight"] * scale) / 2
+        right = v["left"] + (v["width"] + p["videoWidth"] * scale) / 2
+        self.assertGreater(top - v["top"], 20, "the test needs bars above the picture")
+        self.assertTrue(top < p["link"]["top"] < top + 40, (top, p["link"]))
+        self.assertTrue(right - 40 < p["link"]["right"] < right, (right, p["link"]))
+
     def test_login_form_prefills_last_login(self):
         r = self.run_activity("empty", mode="login")
         self.assertEqual(r["errors"], [])

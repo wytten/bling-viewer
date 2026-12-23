@@ -541,6 +541,28 @@
                     setTimeout(function() { next(1); }, 300);
                     return;
                 }
+                if(action == "picture")
+                {
+                    // A real clip in place of the fake one (the test makes tests/picture.mp4):
+                    // where the download link sits on its picture.
+                    waitFor(function() { return $(".videoContainer video").length; }, function()
+                    {
+                        var video = $(".videoContainer video")[0];
+                        video.src = "tests/picture.mp4";
+                        waitFor(function() { return video.videoWidth; }, function()
+                        {
+                            setTimeout(function()  // after the app's loadedmetadata handler
+                            {
+                                var v = video.getBoundingClientRect(), a = $(".videoContainer a.download")[0].getBoundingClientRect();
+                                report.picture = {video: {left: v.left, top: v.top, width: v.width, height: v.height},
+                                                  videoWidth: video.videoWidth, videoHeight: video.videoHeight,
+                                                  link: {top: a.top, right: a.right}};
+                                finish();
+                            }, 100);
+                        });
+                    });
+                    return;
+                }
                 if(action != "download") { setTimeout(finish, 300); return; }
                 report.requestsBeforeDownload = report.requests.length;
                 var clips = $("ul.activity li");

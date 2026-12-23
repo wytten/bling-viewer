@@ -331,10 +331,11 @@
                         if(!li.hasClass("selected")) return;  // another clip was picked meanwhile
                         // The player's own Download (its ⋮ menu) can only save "download.mp4", and a page
                         // can't add to that menu: hide it, and put a download link over the video instead.
-                        $(".videoContainer").empty().append(
-                            $("<video controls autoplay controlsList='nodownload'/>").attr("src", src),
-                            $("<a class='download' title='Download clip'><i class='fas fa-download'></i></a>")
-                                .attr({href: src, download: self.clipFileName(clip)}));
+                        var video = $("<video controls autoplay controlsList='nodownload'/>").attr("src", src);
+                        var link = $("<a class='download' title='Download clip'><i class='fas fa-download'></i></a>")
+                            .attr({href: src, download: self.clipFileName(clip)});
+                        $(".videoContainer").empty().append(video, link);
+                        self.keepOnPicture(video[0], link);
                     },
                     function(error)
                     {
@@ -370,6 +371,25 @@
             value: function(data, type, row, meta)
             {
                 return '<div class="actions"><i class="download fas fa-download" title="Download video" data-path="' + data + '"></i></div>';
+            },
+            enumerable: false
+        },
+        // Keep the download link over the picture's top right corner. The video element fills
+        // the player; the picture is centred in it, with bars above and below or at the sides.
+        keepOnPicture : {
+            value: function(video, link)
+            {
+                var place = function()
+                {
+                    if(!video.videoWidth || !video.isConnected) return;
+                    var w = video.clientWidth, h = video.clientHeight;
+                    var scale = Math.min(w / video.videoWidth, h / video.videoHeight);
+                    var barX = (w - video.videoWidth * scale) / 2, barY = (h - video.videoHeight * scale) / 2;
+                    link.css({top: video.offsetTop + barY + 12,
+                              right: link.parent().innerWidth() - video.offsetLeft - w + barX + 16});
+                };
+                $(video).on("loadedmetadata", place);
+                $(window).off("resize.download").on("resize.download", place);  // one handler: this clip's
             },
             enumerable: false
         },
