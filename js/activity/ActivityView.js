@@ -302,14 +302,12 @@
                     var thumbnail = $("<div/>", {class: "videoThumbnail" + (clip.local ? " local" : "")});
                     if(css) thumbnail.css("background-image", css);
                     else thumbnail.html("<i class='fas fa-hdd' title='Sync Module local storage'></i>");
-                    if(clip.local)
+                    // Every clip: saving the player's video ("Save video as") can only suggest "download"
+                    $("<i class='download fas fa-download' title='Download clip'></i>").appendTo(thumbnail).click(function(evt)
                     {
-                        $("<i class='download fas fa-download' title='Download clip'></i>").appendTo(thumbnail).click(function(evt)
-                        {
-                            evt.stopPropagation();  // don't also play it
-                            self.downloadClip(clip, $(this));
-                        });
-                    }
+                        evt.stopPropagation();  // don't also play it
+                        self.downloadClip(clip, $(this));
+                    });
                     thumbnail.appendTo(container);
                     label.prependTo(thumbnail);
                 };
@@ -337,7 +335,7 @@
                     clip.play(function(src)
                     {
                         if(!li.hasClass("selected")) return;  // another clip was picked meanwhile
-                        // nodownload: the browser's own Download saves "download.mp4"; the clip's icon names it
+                        // nodownload: the browser's own Download saves "download.mp4"; the thumbnail's icon names it
                         $(".videoContainer").html($("<video controls autoplay controlsList='nodownload'/>").attr("src", src));
                     },
                     function(error)
@@ -382,7 +380,7 @@
             value: function(clip, icon)
             {
                 if(icon.hasClass("fa-spinner")) return;  // already fetching
-                icon.removeClass("fa-download").addClass("fa-spinner fa-spin").attr("title", "Fetching clip from the Sync Module…");
+                icon.removeClass("fa-download").addClass("fa-spinner fa-spin").attr("title", clip.local ? "Fetching clip from the Sync Module…" : "Fetching clip…");
                 var restore = function() { icon.removeClass("fa-spinner fa-spin").addClass("fa-download").attr("title", "Download clip"); };
 
                 clip.play(function(url)

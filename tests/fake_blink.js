@@ -5,7 +5,7 @@
 {
     var params = new URLSearchParams(location.search);
     var fixtureName = params.get("fixture") || "empty";
-    var action = params.get("action");  // "download": click every local clip's download icon;
+    var action = params.get("action");  // "download": click every clip's download icon;
                                         // "signout": click Sign out, then report the login form;
                                         // "cameras": stay on the cameras and report their cards;
                                         // "locations": on Activity, click each location tab;
@@ -542,7 +542,7 @@
                 }
                 if(action != "download") { setTimeout(finish, 300); return; }
                 report.requestsBeforeDownload = report.requests.length;
-                var icons = $(".videoThumbnail.local .download");
+                var icons = $(".videoThumbnail .download");
                 icons.each(function() { $(this).click(); });
                 waitFor(function() { return report.downloads.length >= icons.length || report.toasts.length; },
                         function() { setTimeout(finish, 300); });

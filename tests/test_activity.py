@@ -207,9 +207,16 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual([q.rsplit("/", 1)[1] for q in after], ["5001", "5001"])  # POST then GET
         self.assertTrue(r["selected"].startswith("Laundry – "), r["selected"])  # download clicks didn't switch clips
 
-    def test_cloud_clips_have_no_download_icon(self):
+    def test_download_cloud_clips(self):
+        # Named like local ones: saving the player's video could only suggest "download".
         r = self.run_activity("clips", action="download")
-        self.assertEqual(r["downloads"], [])
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["toasts"], [])
+        names = sorted(d["name"] for d in r["downloads"])
+        self.assertEqual(len(names), 3, r["downloads"])
+        self.assertRegex(names[0], r"^Front door \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.mp4$")
+        self.assertRegex(names[2], r"^Laundry \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.mp4$")
+        self.assertTrue(all(d["href"] == "data" for d in r["downloads"]))
 
     def test_login_form_prefills_last_login(self):
         r = self.run_activity("empty", mode="login")
