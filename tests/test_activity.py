@@ -335,6 +335,9 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(r["toasts"], [])
         self.assertEqual(r["image"], "new")
         self.assertEqual(r["snapshotFetches"], 3)
+        # The new picture's clock time (from its ts=) on it.
+        self.assertEqual(r["taken"], 1700000900000)
+        self.assertRegex(r["takenText"], r"2023.*\d:\d\d")
 
     def test_one_card_across_a_narrow_window(self):
         r = self.run_activity("empty", action="cameras", size="500,800")

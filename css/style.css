@@ -312,6 +312,24 @@
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
 }
 
+/* When the picture was taken; the checking dot is at the other corner. */
+.demo-card-square > .mdl-card__title .taken
+{
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  text-shadow: none;
+}
+
+.demo-card-square > .mdl-card__title .taken:empty
+{
+  display: none;
+}
+
 .demo-card-square > .mdl-card__title .mdl-spinner 
 {
   position:absolute;

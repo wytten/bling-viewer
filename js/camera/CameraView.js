@@ -24,7 +24,7 @@
                 
                 var loading = "<div class='mdl-spinner mdl-spinner--single-color mdl-js-spinner is-active'></div>";
                 
-                var title = $("<div/>", {class: "mdl-card__title mdl-card--expand", html: loading + "<h2 class='mdl-card__title-text'>" + data.name + "</h2>"});
+                var title = $("<div/>", {class: "mdl-card__title mdl-card--expand", html: loading + "<span class='taken'></span><h2 class='mdl-card__title-text'>" + data.name + "</h2>"});
                 var text = $("<div/>", {class: "mdl-card__supporting-text", html: "<div class='description'></div><div class='icons'></div>"});
                 var actions = $("<div/>", {class: "mdl-card__actions mdl-card--border", 
                                             html: "<a class='thumbnail-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='Take a new snapshot'>" +
@@ -372,7 +372,22 @@
                     image.css("background-repeat", "no-repeat");
                     
                     image.find(".mdl-spinner").hide();
+                    self.showTaken(card, data.thumbnail);
                 }, onError, fresh);
+            },
+            enumerable: false
+        },
+        // When the picture was taken, on it: Blink's thumbnail field is that time (in seconds),
+        // or a path with it as ts=. A legacy path has none, so nothing is shown.
+        showTaken : {
+            value: function(card, thumbnail)
+            {
+                var m = /^(\d+)$|[?&]ts=(\d+)/.exec(String(thumbnail || ""));
+                var label = card.find(".taken");
+                if(!m) { label.text("").removeAttr("title data-time"); return; }
+                var time = moment.unix(+(m[1] || m[2]));
+                label.text(time.format(time.isSame(moment(), "day") ? "LTS" : "lll"))
+                     .attr({title: "Taken " + time.format("LLLL"), "data-time": time.valueOf()});
             },
             enumerable: false
         },
