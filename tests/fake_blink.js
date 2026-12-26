@@ -336,8 +336,6 @@
                 waitFor(function() { return !card().find(".thumbnail-button").attr("disabled"); }, function()
                 {
                     report.image = atob(card().find(".mdl-card__title").css("background-image").match(/base64,([^'")]*)/)[1]);
-                    report.taken = +card().find(".taken").attr("data-time");
-                    report.takenText = card().find(".taken").text();
                     report.snapshotFetches = report.requests.filter(function(r) { return /ts=1700000900&/.test(r); }).length;
                     finish();
                 });
