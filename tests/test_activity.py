@@ -238,6 +238,16 @@ class ActivityTest(unittest.TestCase):
         self.assertTrue(top < p["link"]["top"] < top + 40, (top, p["link"]))
         self.assertTrue(right - 40 < p["link"]["right"] < right, (right, p["link"]))
 
+    def test_photo_capture_clock(self):
+        # A Photo Capture video is 24 hourly pictures, the last at the clip's time: a clock
+        # over the player shows the time of the one on screen.
+        r = self.run_activity("photocapture", action="clock")
+        self.assertEqual(r["errors"], [])
+        self.assertIn("Photo Capture", r["clips"][0])
+        self.assertEqual(r["clocks"], 1)
+        last, hour = 1798222010000, 3600000  # 2026-12-25T18:06:50Z
+        self.assertEqual(r["clockTimes"], [last - 23 * hour, last - 23 * hour, last - 22 * hour, last, last])
+
     def test_login_form_prefills_last_login(self):
         r = self.run_activity("empty", mode="login")
         self.assertEqual(r["errors"], [])

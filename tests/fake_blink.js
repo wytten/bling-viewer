@@ -66,6 +66,8 @@
                               media: "https://rest-u000.immedia-semi.com/api/v4/accounts/1/media/EVM-1/video/contents"},
                              {id: 105, created_at: new Date(Date.now() - 9 * 60000).toISOString(), deleted: false,
                               device_name: "Front door", type: "video", media: null}]}},
+        // A Photo Capture video (Blink's source "snapshot"): the day's hourly pictures.
+        photocapture: {cloud: {media: [$.extend(clip(101, 60, "Driveway"), {source: "snapshot", created_at: "2026-12-25T18:06:50+00:00"})]}},
         // Page 2 has no clips but a key to page 3, which has one.
         gap: {cloud: {media: [clip(101, 5, "Front door")]},
               pages: {"7713263795521425123": {pagination_key: "222", media: []},
@@ -561,6 +563,14 @@
                             }, 100);
                         });
                     });
+                    return;
+                }
+                if(action == "clock")
+                {
+                    var at = function(t) { return blink.views.ActivityView.prototype.pictureTime("2026-12-25T18:06:50+00:00", t, 28.45).valueOf(); };
+                    report.clockTimes = [at(0), at(1.1), at(1.2), at(28.4), at(28.45)];
+                    report.clocks = $(".videoContainer .clock").length;
+                    finish();
                     return;
                 }
                 if(action != "download") { setTimeout(finish, 300); return; }

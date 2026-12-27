@@ -232,6 +232,7 @@
                             name: name,
                             network_id: value.network_id != null ? value.network_id : networkOf[name],
                             cloudId: value.id,
+                            photoCapture: value.source == "snapshot",  // Photo Capture: the day's hourly pictures
                             thumbnail: self.thumbnailPath(value.thumbnail),
                             play: function(onUrl, onError)
                             {
@@ -282,7 +283,8 @@
 
                 var time = moment(clip.created_at);
                 var li = $("<li/>", {"data-time": time.valueOf(), "data-network": clip.network_id, title: (clip.name || "") + " – " + time.format("lll") +
-                                     (clip.local ? " (Sync Module local storage)" : ""),
+                                     (clip.local ? " (Sync Module local storage)" : "") +
+                                     (clip.photoCapture ? " (Photo Capture: the 24 hours to then)" : ""),
                                      html: '<div class="thumbnail"><div class="loadingContainer"><div class="mdl-spinner mdl-spinner--single-color mdl-js-spinner is-active"></div></div></div>'});
 
                 var later = $("ul.activity li").filter(function() { return +$(this).attr("data-time") < time.valueOf(); }).first();
@@ -334,8 +336,9 @@
                         var video = $("<video controls autoplay controlsList='nodownload'/>").attr("src", src);
                         var link = $("<a class='download' title='Download clip'><i class='fas fa-download'></i></a>")
                             .attr({href: src, download: self.clipFileName(clip)});
-                        $(".videoContainer").empty().append(video, link);
-                        self.keepOnPicture(video[0], link);
+                        var clock = clip.photoCapture ? self.showClock(video[0], clip) : $();
+                        $(".videoContainer").empty().append(video, link, clock);
+                        self.keepOnPicture(video[0], link, clock);
                     },
                     function(error)
                     {
@@ -374,10 +377,36 @@
             },
             enumerable: false
         },
-        // Keep the download link over the picture's top right corner. The video element fills
-        // the player; the picture is centred in it, with bars above and below or at the sides.
+        // A Photo Capture video is the day's 24 hourly pictures, the last taken at the clip's
+        // time; Blink sends no time for each. The clock shows the one on screen.
+        showClock : {
+            value: function(video, clip)
+            {
+                var clock = $("<span class='clock'/>");
+                $(video).on("loadedmetadata timeupdate seeked", function()
+                {
+                    if(!video.duration) return;
+                    var time = self.pictureTime(clip.created_at, video.currentTime, video.duration);
+                    clock.text(time.format("ddd LT")).attr("title", "Taken " + time.format("LLLL"));
+                });
+                return clock;
+            },
+            enumerable: false
+        },
+        // When the picture at second t of a Photo Capture video was taken.
+        pictureTime : {
+            value: function(createdAt, t, duration)
+            {
+                var k = Math.min(23, Math.floor(t / duration * 24));
+                return moment(createdAt).subtract(23 - k, "hours");
+            },
+            enumerable: false
+        },
+        // Keep the download link over the picture's top right corner (and a clock, if any, over
+        // its top left). The video element fills the player; the picture is centred in it,
+        // with bars above and below or at the sides.
         keepOnPicture : {
-            value: function(video, link)
+            value: function(video, link, clock)
             {
                 var place = function()
                 {
@@ -387,6 +416,7 @@
                     var barX = (w - video.videoWidth * scale) / 2, barY = (h - video.videoHeight * scale) / 2;
                     link.css({top: video.offsetTop + barY + 12,
                               right: link.parent().innerWidth() - video.offsetLeft - w + barX + 16});
+                    if(clock) clock.css({top: video.offsetTop + barY + 12, left: video.offsetLeft + barX + 16});
                 };
                 $(video).on("loadedmetadata", place);
                 $(window).off("resize.download").on("resize.download", place);  // one handler: this clip's

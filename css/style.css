@@ -257,6 +257,25 @@
       text-shadow: 0 0 3px #000;
   }
 
+  /* A Photo Capture video's clock: when the picture on screen was taken, over its top left */
+  .content .videoContainer .clock
+  {
+      position: absolute;
+      top: 12px;
+      left: 16px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font-size: 16px;
+      pointer-events: none;
+  }
+
+  .content .videoContainer .clock:empty
+  {
+      display: none;
+  }
+
   .content .videoContainer a.download:hover
   {
       color: #fff;
