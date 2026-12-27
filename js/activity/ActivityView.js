@@ -402,9 +402,10 @@
             },
             enumerable: false
         },
-        // Keep the download link over the picture's top right corner (and a clock, if any, over
-        // its top left). The video element fills the player; the picture is centred in it,
-        // with bars above and below or at the sides.
+        // Keep the download link over the picture's top right corner (and a clock, if any, at
+        // its top left, just right of Blink's logo: an eighth of the way across). The video
+        // element fills the player; the picture is centred in it, with bars above and below
+        // or at the sides.
         keepOnPicture : {
             value: function(video, link, clock)
             {
@@ -416,7 +417,7 @@
                     var barX = (w - video.videoWidth * scale) / 2, barY = (h - video.videoHeight * scale) / 2;
                     link.css({top: video.offsetTop + barY + 12,
                               right: link.parent().innerWidth() - video.offsetLeft - w + barX + 16});
-                    if(clock) clock.css({top: video.offsetTop + barY + 12, left: video.offsetLeft + barX + 16});
+                    if(clock) clock.css({top: video.offsetTop + barY + 12, left: video.offsetLeft + barX + video.videoWidth * scale / 8});
                 };
                 $(video).on("loadedmetadata", place);
                 $(window).off("resize.download").on("resize.download", place);  // one handler: this clip's

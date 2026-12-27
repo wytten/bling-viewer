@@ -257,7 +257,8 @@
       text-shadow: 0 0 3px #000;
   }
 
-  /* A Photo Capture video's clock: when the picture on screen was taken, over its top left */
+  /* A Photo Capture video's clock: when the picture on screen was taken, at its top left
+     beside Blink's logo (placed by script) */
   .content .videoContainer .clock
   {
       position: absolute;
