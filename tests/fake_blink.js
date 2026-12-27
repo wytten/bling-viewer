@@ -14,6 +14,9 @@
     var mode = params.get("mode");      // "login": no saved session; check the login form
     var proxy = params.get("proxy");    // "public": bling-proxy.py run with BLING_PUBLIC=1
     var lastUser = params.get("lastuser");  // the email this browser last signed in with
+    var refresh = params.get("refresh");    // the saved access token has expired, and refreshing it: "flaky": fails
+                                            // twice, then works; "rejected": is refused
+    var thumb = params.get("thumb");        // Front door's thumbnail
     var report = {fixture: fixtureName, requests: [], toasts: [], errors: [], downloads: [], posts: [], confirms: []};
     window.confirm = function(message) { report.confirms.push(message); return true; };
 
@@ -83,7 +86,7 @@
     var mediaPage1 = fixture.cloud;
     var calls = {};
     var count = function(key) { return calls[key] = (calls[key] || 0) + 1; };
-    var thumbs = {};  // a camera's thumbnail timestamp, once Blink has a newer one
+    var thumbs = thumb ? {10: thumb} : {};  // a camera's thumbnail timestamp, once Blink has a newer one
     var minutesAgo = function(n) { return new Date(Date.now() - n * 60000).toISOString(); };
     var LS = "/api/v1/accounts/1/networks/1/sync_modules/5/local_storage";
 
@@ -146,6 +149,13 @@
             if(mediaPage1 === null) return {status: 500, body: {message: "Internal Server Error"}};
             return $.extend({pagination_key: "7713263795521425123", page_size: 200, moment_gap_time: 45, smart_video_descriptions: null}, mediaPage1);
         }],
+        ["POST", /^auth\/refresh$/, function()
+        {
+            if(refresh == "rejected") return {status: 401, body: {message: "bad refresh token"}};
+            if(count("refresh") <= 2) return {status: 502, body: {message: "Token request failed (503)"}};
+            return {access_token: "new-token", refresh_token: "new-refresh", expires_in: 3600,
+                    hardware_id: "00000000-0000-0000-0000-000000000000", tier: "u000", account_id: 1};
+        }],
         ["GET", /^auth\/last-login$/, proxy == "public" ? {public: true} : {email: "test@example.com"}],
         // A snapshot of Front door: done at once, but Blink sends the old image twice more.
         ["POST", /\/network\/1\/camera\/10\/thumbnail$/, {id: 960, network_id: 1}],
@@ -166,7 +176,7 @@
     else localStorage.setItem("bling.token", JSON.stringify({
         user: "test@example.com", access_token: "test-token", refresh_token: "test-refresh",
         hardware_id: "00000000-0000-0000-0000-000000000000", tier: "u000", account_id: 1,
-        expires_at: Date.now() + 3600 * 1000
+        expires_at: Date.now() + (refresh ? 0 : 3600 * 1000)
     }));
 
     $.ajax = function(opts)
@@ -265,6 +275,12 @@
             // Done when the email is filled in, or (public, nothing saved here) remember is relabelled.
             waitFor(function() { return $("#userInput").val() || /browser/.test($("#login .remember").closest("label").text()); },
                     function() { setTimeout(finish, 300); }, 60);
+            return;
+        }
+        if(refresh == "rejected")
+        {
+            // Long enough for a retry, which there shouldn't be.
+            setTimeout(function() { report.token = JSON.parse(localStorage.getItem("bling.token")); finish(); }, 5000);
             return;
         }
         if(action == "toggles")

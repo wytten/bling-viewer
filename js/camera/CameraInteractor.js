@@ -31,7 +31,7 @@
             enumerable: false
         },
         // Blink's "thumbnail" field comes in three shapes (same handling as blinkpy):
-        //   "/api/v3/media/...thumbnail.jpg?ts=...&ext="  current full path, use as is
+        //   "/api/v3/media/...thumbnail.jpg?ts=...&ext="  current full path (some without "&ext="), use as is
         //   "1700000000"                                   just a timestamp, build the v3 path
         //   "/media/production/.../thumbnail"              legacy, append ".jpg"
         thumbnailPath : {
@@ -43,7 +43,7 @@
 					return "/api/v3/media/accounts/" + credentials.account.id + "/networks/" + camera.network_id +
 						"/" + (camera.type || (info[camera.camera_id] || {}).type || "catalina") + "/" + camera.camera_id + "/thumbnail/thumbnail.jpg?ts=" + thumb + "&ext=";
 				}
-				if(/&ext=$/.test(thumb) || /\.jpg(\?|$)/.test(thumb))
+				if(/&ext=$/.test(thumb) || /\?ts=/.test(thumb) || /\.jpg(\?|$)/.test(thumb))
 				{
 					return thumb;
 				}

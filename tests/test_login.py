@@ -42,6 +42,7 @@ class FakeBlink:
         self.pins_asked = 0
         self.remember_me_values = []
         self.token_hardware_ids = []
+        self.token_status = 200    # what the token endpoint answers, when it isn't working
 
 
 class FakeBlinkHandler(BaseHTTPRequestHandler):
@@ -150,6 +151,8 @@ class FakeBlinkHandler(BaseHTTPRequestHandler):
                 headers.append(("Set-Cookie", f"remember={token}; Path=/; Max-Age=2592000"))
             self.reply(201, {"status": "auth-completed"}, headers)
         elif url.path == "/oauth/token":
+            if self.blink.token_status != 200:
+                return self.reply(self.blink.token_status, "try later")
             self.blink.token_hardware_ids.append(f.get("hardware_id"))
             if f.get("grant_type") == "authorization_code":
                 sess = self.blink.codes.pop(f.get("code"), None)
@@ -329,6 +332,14 @@ class LoginTest(unittest.TestCase):
         self.assertEqual(r["hardware_id"], tokens["hardware_id"])
         status, r = self.post("/auth/refresh", {"refresh_token": "bogus", "hardware_id": tokens["hardware_id"]})
         self.assertEqual(status, 401)
+
+    def test_refresh_tells_trouble_from_rejection(self):
+        # The page drops the session on a 4xx and retries anything else.
+        tokens, _ = self.login()
+        body = {"refresh_token": tokens["refresh_token"], "hardware_id": tokens["hardware_id"]}
+        for blink, page in ((500, 502), (503, 502), (429, 502), (400, 401), (401, 401)):
+            self.blink.token_status = blink
+            self.assertEqual(self.post("/auth/refresh", body)[0], page, blink)
 
     def get(self, path):
         with urllib.request.urlopen(self.base + path, timeout=20) as r:

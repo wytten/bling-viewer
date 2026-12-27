@@ -51,10 +51,12 @@ It uses only the Python standard library.
 ### Keeping up with blinkpy
 Nothing here imports blinkpy; its Blink calls are copied by hand (in `bling-proxy.py` and the
 `js/*/…Interactor.js` files), so its fixes have to be ported the same way. Up to date with
-**blinkpy [v0.26.0](https://github.com/fronzbot/blinkpy/releases/tag/v0.26.0)** (Dec 2026): what
-applies here is the live view token in the immis header (PR #1309), the v4 clip list (PR #1339)
-and paging past empty clip pages. To catch up, look through
-`git log v0.26.0..dev -- blinkpy/auth.py blinkpy/api.py blinkpy/livestream.py blinkpy/sync_module.py blinkpy/camera.py`
+**blinkpy [`fe27497`](https://github.com/fronzbot/blinkpy/commit/fe27497)** (`dev`, 26 Dec 2026, after
+v0.26.2): what applies here is the live view token in the immis header (PR #1309), the v4 clip list
+(PR #1339), paging past empty clip pages, live view outlasting a failed command poll (PR #1387) and
+thumbnail URLs with `?ts=` but no `&ext=`. Not ported: the Mini Pan-Tilt 2K+ (`dunlin`), whose status
+and thumbnail blinkpy takes from the v4 homescreen. To catch up, look through
+`git log fe27497..dev -- blinkpy/auth.py blinkpy/api.py blinkpy/livestream.py blinkpy/sync_module.py blinkpy/camera.py`
 in blinkpy, then update the version here.
 
 ### Behind a reverse proxy

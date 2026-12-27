@@ -112,9 +112,10 @@
             enumerable: false
         },
         refresh : {
-            value: function(onDone)
+            value: function(onDone, tries)
             {
                 var self = this;
+                tries = tries || 0;
                 var stored = this.interactor.getToken();
                 if(!stored || !stored.refresh_token)
                 {
@@ -129,14 +130,22 @@
                     },
                     function(data)
                     {
+                        var rejected = data && data.status >= 400 && data.status < 500;
+                        if(!rejected && tries < 8)
+                        {
+                            // Blink or the proxy is having trouble: again in 2s, 4s, ... up to a minute.
+                            clearTimeout(self.refreshTimer);
+                            self.refreshTimer = setTimeout(function() { self.refresh(onDone, tries + 1); }, Math.min(2000 * Math.pow(2, tries), 60000));
+                            return;
+                        }
                         // Refresh token rejected: keep hardware_id (avoids a new 2FA device) but drop the session.
-                        if(data && data.status >= 400 && data.status < 500)
+                        if(rejected)
                         {
                             self.interactor.setToken({hardware_id: stored.hardware_id});
                         }
-                        if(!onDone)
+                        if(!rejected || !onDone)
                         {
-                            document.querySelector('#toast').MaterialSnackbar.showSnackbar({message: "Session expired, reload to sign in again", timeout: 10000});
+                            document.querySelector('#toast').MaterialSnackbar.showSnackbar({message: rejected ? "Session expired, reload to sign in again" : "Can't reach Blink to renew the session, reload to try again", timeout: 10000});
                         }
                     }));
             },

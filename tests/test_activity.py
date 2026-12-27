@@ -284,6 +284,25 @@ class ActivityTest(unittest.TestCase):
         self.assertFalse(r["signoutShown"])
         self.assertEqual(r["userValue"], "test@example.com")
 
+    def test_refresh_is_retried_when_blink_is_down(self):
+        r = self.run_activity("clips", extra="&refresh=flaky")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["toasts"], [])
+        self.assertEqual(r["requests"].count("POST auth/refresh"), 3)
+        self.assertEqual(r["items"], 3)  # signed in after all
+
+    def test_rejected_refresh_drops_the_session(self):
+        r = self.run_activity("clips", extra="&refresh=rejected")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["requests"].count("POST auth/refresh"), 1)
+        self.assertEqual(r["token"], {"hardware_id": "00000000-0000-0000-0000-000000000000"})
+        self.assertTrue(r["loginOpen"])
+
+    def test_thumbnail_url_with_only_a_timestamp(self):
+        r = self.run_activity("empty", action="cameras", extra="&thumb=/api/v3/media/x/thumbnail%3Fts=5")
+        self.assertEqual(r["errors"], [])
+        self.assertIn("GET /api/v3/media/x/thumbnail?ts=5", r["requests"])
+
     def test_two_cards_fill_the_width(self):
         r = self.run_activity("empty", action="cameras")
         self.assertEqual(r["errors"], [])

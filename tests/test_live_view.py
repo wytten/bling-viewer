@@ -204,6 +204,40 @@ class LiveViewTest(unittest.TestCase):
         self.assertTrue(fake.closed.wait(5), "stream connection not closed")
         self.assertEqual(self.get("/" + resp["url"])[0], 404)
 
+    def poll_with(self, replies):
+        """Run LiveStream.poll against these replies (status, body), or None for no connection;
+        returns how many polls it made before ending the stream."""
+        stream = object.__new__(bp.LiveStream)
+        stream.base, stream.network_id, stream.command_id = "https://x", "1", 7
+        stream.token, stream.poll_every = "x", 0
+        stream.stop_event = threading.Event()
+        stream.stop = stream.stop_event.set
+        calls = []
+
+        def fetch(op, url, data=None, headers=None, method=None):
+            calls.append(url)
+            if url.endswith("/done/"):
+                return 200, {}, b"{}"
+            reply = replies[len(calls) - 1]
+            if reply is None:
+                raise bp.ApiError("Cannot reach Blink", 502)
+            return reply[0], {}, reply[1]
+        real, bp.fetch = bp.fetch, fetch
+        try:
+            stream.poll()
+        finally:
+            bp.fetch = real
+        self.assertTrue(stream.stop_event.is_set())
+        self.assertTrue(calls[-1].endswith("/command/7/done/"))
+        return len(calls) - 1
+
+    def test_poll_outlasts_passing_failures(self):
+        running = (200, b'{"commands": [{"id": 7, "state_condition": "running"}]}')
+        done = (200, b'{"commands": [{"id": 7, "state_condition": "done"}]}')
+        self.assertEqual(self.poll_with([running, done]), 2)
+        self.assertEqual(self.poll_with([(503, b""), None, running, (200, b"null"), (500, b"{}"), done]), 6)
+        self.assertEqual(self.poll_with([running, None, (503, b""), None]), 4)  # three in a row
+
     def test_idle_stream_stops(self):
         bp.LIVE_IDLE = 2
         fake = FakeImmisServer(self.workdir)

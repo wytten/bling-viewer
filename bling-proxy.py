@@ -213,8 +213,10 @@ def exchange(data):
         "Content-Type": "application/x-www-form-urlencoded"})
     tokens = as_json(body)
     if status != 200 or "access_token" not in tokens:
+        # Only a 4xx rejects the token; anything else is Blink's trouble, and the page retries.
+        rejected = 400 <= status < 500 and status != 429
         raise ApiError(tokens.get("error_description") or tokens.get("message")
-                        or f"Token request failed ({status})")
+                        or f"Token request failed ({status})", 401 if rejected else 502)
     status, _, body = fetch(opener, TIER_INFO, headers={
         "User-Agent": API_UA, "Authorization": "Bearer " + tokens["access_token"]})
     tier = as_json(body)
@@ -545,6 +547,7 @@ BROWSER_ROUTES = {auth_login, auth_verify}  # these also get the request's Brows
 # --- Live view: Blink "immis" stream -> ffmpeg -> HLS (mirrors blinkpy livestream.py) ---
 
 LIVE_IDLE = 30  # stop a stream when the player hasn't fetched anything for this long
+POLL_FAILURES = 3  # stop a stream when this many command polls in a row fail
 LATENCY_PACKET = bytes([0x12, 0x00, 0x00, 0x03, 0xE8, 0x00, 0x00, 0x00, 0x18] + [0] * 24)
 streams = {}    # camera id -> LiveStream
 streams_lock = threading.Lock()
@@ -669,15 +672,22 @@ class LiveStream:
             return
         url = f"{self.base}/network/{self.network_id}/command/{self.command_id}"
         headers = {"Authorization": "Bearer " + self.token, "User-Agent": API_UA}
+        failures = 0
         try:
-            while not self.stop_event.wait(self.poll_every):
-                status, _, body = fetch(opener, url, headers=headers)
-                cmd = next((c for c in as_json(body).get("commands", [])
+            while failures < POLL_FAILURES and not self.stop_event.wait(self.poll_every):
+                try:
+                    status, _, body = fetch(opener, url, headers=headers)
+                except ApiError:
+                    status, body = 502, b""
+                reply = as_json(body)
+                if status != 200 or not isinstance(reply, dict):
+                    failures += 1  # the video may well still be flowing (blinkpy PR #1387)
+                    continue
+                failures = 0
+                cmd = next((c for c in reply.get("commands") or []
                             if str(c.get("id")) == str(self.command_id)), None)
-                if status != 200 or (cmd and cmd.get("state_condition") not in ("new", "running")):
+                if cmd and cmd.get("state_condition") not in ("new", "running"):
                     break
-        except ApiError:
-            pass
         finally:
             self.stop()
             try:
