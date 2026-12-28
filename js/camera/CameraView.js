@@ -351,7 +351,9 @@
                 // .content narrows when its scrollbar appears, as well as with the window.
                 if(!self.resizeObserver && window.ResizeObserver)
                 {
-                    self.resizeObserver = new ResizeObserver(function() { self.fitCards(); });
+                    // In the next frame: fitting can itself add or remove the scrollbar, and resizing
+                    // .content from inside the callback is a "ResizeObserver loop" error.
+                    self.resizeObserver = new ResizeObserver(function() { requestAnimationFrame(function() { self.fitCards(); }); });
                     self.resizeObserver.observe($(".content")[0]);
                 }
             },
