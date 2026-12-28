@@ -130,6 +130,13 @@ REMEMBER_DIR = os.environ.get("BLING_REMEMBER_DIR") or os.path.join(
 PUBLIC = os.environ.get("BLING_PUBLIC") == "1"
 DEVICE_COOKIE = "bling-device"
 DEVICE_COOKIE_MAX = 3800  # bytes; browsers drop cookies over about 4 KB
+# Sign-in attempts (passwords and pins) allowed in SIGN_IN_WINDOW seconds, from one client
+# and from everyone: Blink sees them all coming from this machine, and could block it.
+SIGN_IN_WINDOW = 15 * 60
+MAX_SIGN_INS = 20
+MAX_SIGN_INS_ALL = 100
+sign_ins = []      # (time, client) of the recent ones, oldest first
+sign_ins_lock = threading.Lock()
 pending = {}       # session id -> OAuthLogin awaiting 2FA
 pending_lock = threading.Lock()
 
@@ -499,6 +506,16 @@ def auth_last_login(req=None):
     return {"email": email} if email else {}
 
 
+def count_sign_in(client):
+    """Count a sign-in attempt, or raise ApiError if there have been too many."""
+    now = time.time()
+    with sign_ins_lock:
+        sign_ins[:] = [s for s in sign_ins if now - s[0] < SIGN_IN_WINDOW]
+        if len(sign_ins) >= MAX_SIGN_INS_ALL or sum(c == client for _, c in sign_ins) >= MAX_SIGN_INS:
+            raise ApiError("Too many sign-in attempts; try again in a few minutes", 429)
+        sign_ins.append((now, client))
+
+
 def auth_login(req, browser=None):
     if not req.get("email") or not req.get("password"):
         raise ApiError("Email and password are required", 400)
@@ -808,6 +825,17 @@ JSON_ROUTES = dict(AUTH_ROUTES, **{"/live/start": live_start, "/live/stop": live
 class Handler(SimpleHTTPRequestHandler):
     timeout = 60  # seconds a client may leave the connection waiting for it
 
+    def client(self):
+        """Who is asking, for count_sign_in: an IPv4 address or an IPv6 /64 (one household's).
+        Behind a reverse proxy, the last address in X-Forwarded-For is the one it added;
+        any before that are whatever the client sent."""
+        address = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip()
+        try:
+            ip = ipaddress.ip_address(address or self.client_address[0])
+        except ValueError:
+            return address
+        return str(ip if ip.version == 4 else ipaddress.ip_network((ip, 64), strict=False))
+
     def body(self, limit):
         """The request's body, if it has one and it is no longer than limit."""
         try:
@@ -918,6 +946,8 @@ class Handler(SimpleHTTPRequestHandler):
             req = json.loads(self.body(MAX_JSON) or b"{}")
             if not isinstance(req, dict):
                 raise ValueError
+            if fn in BROWSER_ROUTES:
+                count_sign_in(self.client())
             status, result = 200, fn(req, browser) if fn in BROWSER_ROUTES else fn(req)
         except ValueError:
             status, result = 400, {"message": "Bad JSON"}

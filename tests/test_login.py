@@ -192,6 +192,7 @@ class LoginTest(unittest.TestCase):
         self.config = tempfile.mkdtemp(prefix="bling-login-test-")
         bp.REMEMBER_DIR = os.path.join(self.config, "bling-viewer")
 
+        bp.sign_ins.clear()
         self.set_cookies = []
         bp.Handler.log_message = lambda *a: None
         self.proxy = ThreadingHTTPServer(("127.0.0.1", 0), partial(bp.Handler, directory=ROOT))
@@ -246,6 +247,22 @@ class LoginTest(unittest.TestCase):
         self.assertEqual((tokens["tier"], tokens["account_id"], tokens["expires_in"]), ("u000", 42, 3600))
         self.assertEqual(self.blink.remember_me_values, ["false"])
         self.assertFalse(any(os.path.exists(p) for p in self.device_files()))
+
+    def test_sign_in_attempts_are_limited(self):
+        def attempt(address, path="/auth/login"):
+            return self.post(path, {"email": EMAIL, "password": "wrong", "session": "x", "pin": "1"},
+                             {"X-Forwarded-For": address})[0]
+        with mock.patch.object(bp, "MAX_SIGN_INS", 2), mock.patch.object(bp, "MAX_SIGN_INS_ALL", 5):
+            self.assertEqual([attempt("203.0.113.1"), attempt("203.0.113.1", "/auth/verify")], [401, 401])
+            self.assertEqual(attempt("203.0.113.1"), 429)
+            self.assertEqual(attempt("203.0.113.1", "/auth/verify"), 429)
+            self.assertEqual(attempt("198.51.100.7, 203.0.113.1"), 429)  # made-up addresses don't help
+            self.assertEqual([attempt("2001:db8::1"), attempt("2001:db8::2")], [401, 401])
+            self.assertEqual(attempt("2001:db8::3"), 429)  # the same /64
+            self.assertEqual(attempt("203.0.113.2"), 401)
+            self.assertEqual(attempt("203.0.113.3"), 429)  # everyone's limit
+            bp.sign_ins[:] = [(t - bp.SIGN_IN_WINDOW, c) for t, c in bp.sign_ins]
+            self.assertEqual(attempt("203.0.113.1"), 401)
 
     def test_pending_logins_are_limited(self):
         with mock.patch.object(bp, "MAX_PENDING", 2), mock.patch.dict(bp.pending, clear=True):
