@@ -244,6 +244,7 @@ class ActivityTest(unittest.TestCase):
         r = self.run_activity("photocapture", action="clock")
         self.assertEqual(r["errors"], [])
         self.assertIn("Photo Capture", r["clips"][0])
+        self.assertEqual(r["kinds"], ["Photo Capture"])  # on the thumbnail, under the name
         self.assertEqual(r["clocks"], 1)
         last, hour = 1798222010000, 3600000  # 2026-12-25T18:06:50Z
         self.assertEqual(r["clockTimes"], [last - 23 * hour, last - 23 * hour, last - 22 * hour, last, last])

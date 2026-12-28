@@ -297,6 +297,7 @@
                 self.updateTools();
 
                 var label = $("<div/>", {class: "timeVideo", html: time.fromNow() + (clip.name ? "<br>" + $("<span/>").text(clip.name).html() : "")});
+                if(clip.photoCapture) $("<div/>", {class: "kind", text: "Photo Capture"}).appendTo(label);
                 var showThumbnail = function(css)
                 {
                     var container = li.find(".thumbnail");

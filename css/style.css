@@ -120,6 +120,14 @@
       text-shadow: 2px 2px #000;
   }
   
+  /* "Photo Capture", under the camera's name */
+  .content ul.activity li .timeVideo .kind
+  {
+      font-size: 11px;
+      line-height: 1.2;
+      text-shadow: 1px 1px #000;
+  }
+  
   .content ul.activity li.selected .thumbnail
   {
       border: 3px solid transparent;

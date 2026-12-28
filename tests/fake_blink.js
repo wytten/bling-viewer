@@ -237,6 +237,7 @@
     {
         report.items = $("ul.activity li").length;
         report.clips = $("ul.activity li").map(function() { return $(this).attr("title"); }).get();
+        report.kinds = $("ul.activity li .timeVideo .kind").map(function() { return $(this).text(); }).get();
         report.localTiles = $("ul.activity .videoThumbnail.local").length;
         report.selected = $("ul.activity li.selected").attr("title") || null;
         report.thumbnailIcons = $(".videoThumbnail .download").length;
