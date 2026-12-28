@@ -270,6 +270,7 @@ class ActivityTest(unittest.TestCase):
         r = self.run_activity("empty", mode="login", extra="&proxy=public")
         self.assertEqual(r["errors"], [])
         self.assertEqual(r["userValue"], "")
+        self.assertEqual(r["focused"], "userInput")  # not the breadcrumbs above it
         self.assertFalse(r["rememberHidden"])
         self.assertEqual(r["rememberLabel"], "Don't ask again in this browser")
         r = self.run_activity("empty", mode="login", extra="&proxy=public&lastuser=me@example.com")
@@ -377,6 +378,12 @@ class ActivityTest(unittest.TestCase):
         self.assertTrue(t["overflows"])
         self.assertEqual(t["bottom"], t["windowHeight"])
         self.assertLessEqual(t["lastCardBottom"], t["top"])
+
+    def test_breadcrumbs_under_a_path(self):
+        """The harness is at /tests/, so the page thinks it is part of a site there."""
+        r = self.run_activity("empty", action="cameras")
+        self.assertEqual(r["crumbs"], ["mintyfresh › Blink /"])
+        self.assertFalse(r["pageOverflows"], "the breadcrumbs pushed the page past the window")
 
     def test_names_are_text_not_markup(self):
         r = self.run_activity("markup", action="cameras")

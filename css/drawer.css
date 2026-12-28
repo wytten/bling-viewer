@@ -6,6 +6,40 @@
     overflow: hidden;
 }
 
+/* The way back to the site this is part of, when it is (main.js). */
+.crumbs
+{
+    font-size: 14px;
+    line-height: 20px;
+    color: #757575;
+}
+
+.crumbs a
+{
+    color: #0077B3;
+    text-decoration: none;
+}
+
+.crumbs a:hover
+{
+    text-decoration: underline;
+}
+
+body > .crumbs
+{
+    padding: 8px 12px;
+}
+
+#login .crumbs
+{
+    padding: 12px 24px 0;
+}
+
+.has-crumbs .layout
+{
+    height: calc(100vh - 36px);
+}
+
 .layout > div
 {
     float: left;

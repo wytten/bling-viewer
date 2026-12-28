@@ -439,6 +439,8 @@
                 {
                     var grid = $("#networkContainer .cameraContainer");
                     report.gridWidth = grid.width();
+                    report.crumbs = $(".crumbs:visible").map(function() { return $(this).text() + " " + $(this).find("a").attr("href"); }).get();
+                    report.pageOverflows = document.documentElement.scrollHeight > window.innerHeight;
                     report.titles = $(".demo-card-square .mdl-card__title-text").map(function() { return $(this).text(); }).get();
                     report.tabNames = $(".content .tabs li").map(function() { return $(this).text(); }).get();
                     report.markup = $(".demo-card-square img, .content .tabs b").length;

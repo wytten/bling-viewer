@@ -19,6 +19,14 @@ $.ajaxPrefilter(function( options, originalOptions, jqXHR ){
     }
 });
 
+// Under a path it is one page of a site: show the way back to the site's home page. The
+// sign-in dialog has breadcrumbs too, since nothing behind it can be clicked.
+if(proxyBase !== "/")
+{
+    $(".crumbs").prop("hidden", false);
+    $("body").addClass("has-crumbs");
+}
+
 // Short git commit id of the viewer, from bling-proxy.py
 $.get("version", function(v){ $("#version .number").text(v); });
 
