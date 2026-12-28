@@ -28,7 +28,8 @@ Live view: Blink streams over its own "immis" protocol, which browsers can't pla
 POST /live/start {camera_id, network_id, serial, server, command_id, polling_interval,
 token, region} connects to that stream, pipes it through ffmpeg (required for live
 view) and returns {stream, url}: a random id, and an HLS playlist served from
-/live/<stream>/. Only the page that started it knows the id, which is what it takes to
+/live/<stream>/. It wants a token Blink accepts, and only connects to public addresses,
+on port 443. Only the page that started it knows the id, which is what it takes to
 watch or stop it. POST /live/stop {stream} ends it; streams also stop when the player
 goes idle.
 
@@ -46,6 +47,7 @@ Usage: bling-proxy.py [port]   (default 3000, listens on 127.0.0.1)
 import base64
 import hashlib
 import http.cookiejar
+import ipaddress
 import json
 import os
 import re
@@ -567,6 +569,38 @@ def immis_auth_header(serial, client_id, conn_id, liveview_token=""):
             + field(conn_id, 16) + bytes([0x00, 0x00, 0x00, 0x01]))
 
 
+LIVE_PORTS = {443}  # the only ports a live view server may be on
+
+
+def check_token(token):
+    """Raise ApiError unless Blink accepts this access token."""
+    status, _, _ = fetch(opener, TIER_INFO, headers={
+        "User-Agent": API_UA, "Authorization": "Bearer " + token})
+    if status != 200:
+        rejected = 400 <= status < 500 and status != 429
+        raise ApiError("Sign in to Blink first" if rejected else f"Could not check the sign-in ({status})",
+                       401 if rejected else 502)
+
+
+def live_address(target):
+    """(ip, port) of a live view server.  The page says which server, so this refuses any
+    that isn't on the internet (this machine, the LAN...).  Connect to the address returned,
+    not the name, which could resolve differently the next time."""
+    refused = ApiError("Live view server not allowed", 400)
+    try:
+        port = target.port or 443
+        found = socket.getaddrinfo(target.hostname, port, type=socket.SOCK_STREAM)
+    except (OSError, ValueError) as e:  # ValueError: a bad port or name
+        print(f"Live view server {target.netloc!r}: {e}", file=sys.stderr)
+        raise refused
+    ips = [ipaddress.ip_address(info[4][0].split("%")[0]) for info in found]
+    ips = [getattr(ip, "ipv4_mapped", None) or ip for ip in ips]
+    if port not in LIVE_PORTS or not all(ip.is_global and not ip.is_multicast for ip in ips):
+        print(f"Live view server {target.netloc!r} refused", file=sys.stderr)
+        raise refused
+    return str(ips[0]), port
+
+
 class LiveStream:
     def __init__(self, req):
         self.id = secrets.token_urlsafe(16)
@@ -585,6 +619,7 @@ class LiveStream:
             raise ApiError(f"Unsupported live view server: {req['server']}", 502)
         if not self.serial:
             raise ApiError("Camera serial number unknown", 400)
+        self.address = live_address(self.target)
         self.dir = tempfile.mkdtemp(prefix=f"bling-live-{self.camera_id}-")
         self.stop_event = threading.Event()
         self.ready = threading.Event()  # playlist exists; idle timeout applies from here
@@ -609,12 +644,13 @@ class LiveStream:
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE  # Blink's immis servers aren't publicly verifiable (blinkpy does the same)
         try:
-            raw = socket.create_connection((self.target.hostname, self.target.port or 443), timeout=15)
+            raw = socket.create_connection(self.address, timeout=15)
             self.sock = ctx.wrap_socket(raw, server_hostname=self.target.hostname)
             self.sock.sendall(immis_auth_header(self.serial, client_id, conn_id, self.liveview_token))
         except OSError as e:
             self.stop()
-            raise ApiError(f"Cannot connect to live view server: {e}", 502)
+            print(f"Cannot connect to live view server: {e}", file=sys.stderr)
+            raise ApiError("Cannot connect to live view server", 502)
 
         threading.Thread(target=self.pump, daemon=True).start()
         threading.Thread(target=self.poll, daemon=True).start()
@@ -728,6 +764,7 @@ def live_start(req):
     for k in ("camera_id", "network_id", "server", "token", "region"):
         if not req.get(k):
             raise ApiError(f"{k} is required", 400)
+    check_token(str(req["token"]))
     stream = LiveStream(req)
     with streams_lock:
         streams[stream.id] = stream

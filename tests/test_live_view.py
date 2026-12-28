@@ -19,6 +19,8 @@ import urllib.error
 import urllib.request
 from functools import partial
 from http.server import ThreadingHTTPServer
+from unittest import mock
+from urllib.parse import urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TS_SECONDS = 8
@@ -106,6 +108,13 @@ class LiveViewTest(unittest.TestCase):
 
     def setUp(self):
         self.idle = bp.LIVE_IDLE
+        # The fake server is on 127.0.0.1, which the proxy refuses, and there is no Blink to ask
+        self.live_address = bp.live_address
+        for name, fake in (("live_address", lambda target: (target.hostname, target.port)),
+                           ("check_token", lambda token: None)):
+            patch = mock.patch.object(bp, name, fake)
+            patch.start()
+            self.addCleanup(patch.stop)
 
     def tearDown(self):
         bp.LIVE_IDLE = self.idle
@@ -277,6 +286,45 @@ class LiveViewTest(unittest.TestCase):
         status, resp = self.post("/live/start", {"camera_id": 555})
         self.assertEqual(status, 400)
         fake.sock.close()
+
+    def address_of(self, server, resolved=None):
+        info = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443)) for ip in resolved or []]
+        with mock.patch.object(bp.socket, "getaddrinfo", return_value=info) if resolved else mock.MagicMock():
+            return self.live_address(urlsplit(server))
+
+    def test_only_public_servers(self):
+        self.assertEqual(self.address_of("immis://8.8.8.8/c"), ("8.8.8.8", 443))
+        self.assertEqual(self.address_of("immis://8.8.8.8:443/c"), ("8.8.8.8", 443))
+        self.assertEqual(self.address_of("immis://live.example/c", ["8.8.8.8"]), ("8.8.8.8", 443))
+        for server in ("127.0.0.1", "127.1", "localhost", "0.0.0.0", "192.168.0.1", "10.0.0.1", "172.16.0.1",
+                       "169.254.169.254", "100.64.0.1", "224.0.0.1", "[::1]", "[::ffff:127.0.0.1]",
+                       "[::ffff:192.168.0.1]", "[fe80::1]", "[fd00::1]", "8.8.8.8:22", "8.8.8.8:99999"):
+            with self.subTest(server), self.assertRaises(bp.ApiError) as e:
+                self.address_of(f"immis://{server}/c")
+            self.assertEqual(str(e.exception), "Live view server not allowed")
+        for ips in (["192.168.0.1"], ["8.8.8.8", "127.0.0.1"]):  # a public name for a private address
+            with self.subTest(ips), self.assertRaises(bp.ApiError):
+                self.address_of("immis://live.example/c", ips)
+
+    def test_refused_before_anything_starts(self):
+        with mock.patch.object(bp, "live_address", self.live_address), \
+                mock.patch.object(bp.subprocess, "Popen") as popen:
+            status, resp = self.post("/live/start", self.start_request(mock.Mock(port=443)))
+        self.assertEqual((status, resp["message"]), (400, "Live view server not allowed"))
+        popen.assert_not_called()
+        self.assertEqual(bp.streams, {})
+
+    def test_needs_a_token_blink_accepts(self):
+        mock.patch.stopall()
+        for blink, ours in ((401, 401), (403, 401), (429, 502), (503, 502)):
+            with mock.patch.object(bp, "fetch", return_value=(blink, {}, b"")), \
+                    mock.patch.object(bp, "LiveStream") as stream:
+                status, _ = self.post("/live/start", self.start_request(mock.Mock(port=443)))
+            self.assertEqual(status, ours)
+            stream.assert_not_called()
+        with mock.patch.object(bp, "fetch", return_value=(200, {}, b"{}")) as fetch:
+            bp.check_token("x")
+        self.assertEqual(fetch.call_args.kwargs["headers"]["Authorization"], "Bearer x")
 
     def test_live_files_only_from_running_streams(self):
         self.assertEqual(self.get("/live/999/index.m3u8")[0], 404)
