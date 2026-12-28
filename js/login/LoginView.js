@@ -54,7 +54,7 @@
                 
                 g_user = data;
                 
-                $(".avatar-dropdown > span").html(data.email);
+                $(".avatar-dropdown > span").text(data.email);
                 $("#login")[0].close();
                 $("#signout").show();
                 

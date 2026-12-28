@@ -378,6 +378,13 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(t["bottom"], t["windowHeight"])
         self.assertLessEqual(t["lastCardBottom"], t["top"])
 
+    def test_names_are_text_not_markup(self):
+        r = self.run_activity("markup", action="cameras")
+        self.assertEqual(r["errors"], [])
+        self.assertIn("<img src=x> R&D 'door'", r["titles"])
+        self.assertIn("<b>Home</b>", [t.strip() for t in r["tabNames"]])
+        self.assertEqual(r["markup"], 0)
+
     def test_tray_at_the_bottom(self):
         r = self.run_activity("empty", action="cameras")
         self.assertEqual(r["errors"], [])

@@ -79,6 +79,9 @@
         endless: {cloud: {media: [clip(101, 5, "Front door")]}, endless: true},
         // Arming fails on the Sync Module (the command reports an error).
         armfail: {cloud: noCloud, armFails: true},
+        // Names that look like markup.
+        markup: {cloud: noCloud, networks: [{network_id: 1, name: "<b>Home</b>",
+                 cameras: [{id: 10, name: "<img src=x> R&D 'door'"}, {id: 11, name: "Laundry"}]}]},
         // The location armed.
         armed: {cloud: noCloud, armed: true}
     };
@@ -436,6 +439,9 @@
                 {
                     var grid = $("#networkContainer .cameraContainer");
                     report.gridWidth = grid.width();
+                    report.titles = $(".demo-card-square .mdl-card__title-text").map(function() { return $(this).text(); }).get();
+                    report.tabNames = $(".content .tabs li").map(function() { return $(this).text(); }).get();
+                    report.markup = $(".demo-card-square img, .content .tabs b").length;
                     // The tray: at the bottom of the window, countdown left, card size right;
                     // scrolled to the end, the last card stops above it.
                     var content = $(".content")[0];

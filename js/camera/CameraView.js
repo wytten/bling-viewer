@@ -24,7 +24,7 @@
                 
                 var loading = "<div class='mdl-spinner mdl-spinner--single-color mdl-js-spinner is-active'></div>";
                 
-                var title = $("<div/>", {class: "mdl-card__title mdl-card--expand", html: loading + "<h2 class='mdl-card__title-text'>" + data.name + "</h2>"});
+                var title = $("<div/>", {class: "mdl-card__title mdl-card--expand", html: loading + "<h2 class='mdl-card__title-text'>" + escapeHtml(data.name) + "</h2>"});
                 var text = $("<div/>", {class: "mdl-card__supporting-text", html: "<div class='description'></div><div class='icons'></div>"});
                 var actions = $("<div/>", {class: "mdl-card__actions mdl-card--border", 
                                             html: "<a class='thumbnail-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='Take a new snapshot'>" +
@@ -53,13 +53,13 @@
                 actions.find(".motion-button").hide().click(function(){self.clickMotion(data);});
                 
                 var advancedData = "<ul>" + 
-                                    "<li><span>Serial number:</span> " + data.serial + "</li>" +
-                                    "<li><span>Ip: </span>" + data.ip_address + "</li>" +
-                                    "<li><span>MAC: </span>" + data.mac + "</li>" +
-                                    "<li><span>Battery voltage: </span>" + data.battery_voltage + "</li>" +
-                                    "<li><span>Wifi strength: </span>" + data.wifi_strength + "</li>" +
-                                    "<li><span>Firmware version: </span>" + data.fw_version + "</li>" +
-                                    "<li><span>Created: </span>" + data.created_at + "</li>" +
+                                    "<li><span>Serial number:</span> " + escapeHtml(data.serial) + "</li>" +
+                                    "<li><span>Ip: </span>" + escapeHtml(data.ip_address) + "</li>" +
+                                    "<li><span>MAC: </span>" + escapeHtml(data.mac) + "</li>" +
+                                    "<li><span>Battery voltage: </span>" + escapeHtml(data.battery_voltage) + "</li>" +
+                                    "<li><span>Wifi strength: </span>" + escapeHtml(data.wifi_strength) + "</li>" +
+                                    "<li><span>Firmware version: </span>" + escapeHtml(data.fw_version) + "</li>" +
+                                    "<li><span>Created: </span>" + escapeHtml(data.created_at) + "</li>" +
                                     "</ul>";
                 
                 var advanced = $("<div/>", {class: "advanced", html: advancedData});
@@ -144,7 +144,7 @@
                     var batteryTitle = "Voltage " + data.battery_voltage + (data.battery_check_time ? " (" + moment(data.battery_check_time).fromNow() + ")" : "");
                     // Blink sends no battery state, only a voltage: about 165 on fresh batteries.
                     var level = data.battery_voltage > 125 ? "full" : "quarter";
-                    icons += "<i class='fas fa-battery-" + level + "' title='" + batteryTitle + "'></i>";
+                    icons += "<i class='fas fa-battery-" + level + "' title='" + escapeHtml(batteryTitle) + "'></i>";
                 }
                     
                 var temperature;
@@ -166,7 +166,7 @@
 
                 description += moment(data.updated_at).fromNow();
                
-                card.find(".description").html(description);
+                card.find(".description").text(description);
                 card.find(".icons").html(icons);
                 card.find(".mdl-button").attr("disabled", false);
             },
@@ -215,7 +215,7 @@
 
                 $.each( networks, function( key, value )
                 {
-                    $("<li/>", {html: value.name, "data-network": value.network_id}).click(function()
+                    $("<li/>", {text: value.name, "data-network": value.network_id}).click(function()
                     {
                         $(this).addClass("active").siblings().removeClass("active");
                         selectedNetwork = value.network_id;

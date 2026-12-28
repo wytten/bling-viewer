@@ -9,7 +9,7 @@ $(document).ready(function ()
     {
         $("#upgrade").show();
         $("#draggable-window").hide();
-        $("#upgrade").find("span").html(version);
+        $("#upgrade").find("span").text(version);
     });
 });  
   
@@ -24,6 +24,12 @@ function compareNames(a, b)
 // so switching between them keeps it.
 var selectedNetwork = null;
 
+// Text (a camera's name, say) as HTML, for the markup built by hand.
+function escapeHtml(text)
+{
+    return String(text).replace(/[&<>"']/g, function(c) { return "&#" + c.charCodeAt(0) + ";"; });
+}
+
 function round(value, numDec)
 {
     var dec = Math.pow(10, numDec);
@@ -32,7 +38,7 @@ function round(value, numDec)
 
 function setAppVersion(version)
 {
-    var li = $("<li/>", {class: "mdl-menu__item", onclick: "window.open('https://github.com/lurume84/bling-desktop', '_blank')", html: "<i class=\"fas fa-desktop\"></i>&nbsp;Desktop " + version})
+    var li = $("<li/>", {class: "mdl-menu__item", onclick: "window.open('https://github.com/lurume84/bling-desktop', '_blank')", html: "<i class=\"fas fa-desktop\"></i>&nbsp;Desktop " + escapeHtml(version)})
     li.appendTo($("#moremenu"));
 }
 
