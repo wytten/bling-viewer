@@ -338,6 +338,32 @@ class LiveViewTest(unittest.TestCase):
             self.assertIsNotNone(made[-1].ffmpeg.poll(), "ffmpeg still running")
             self.assertFalse(os.path.exists(made[-1].dir))
 
+    def test_only_so_many_streams(self):
+        with mock.patch.object(bp, "MAX_STREAMS", 2), mock.patch.object(bp.LiveStream, "start"), \
+                mock.patch.object(bp.LiveStream, "cleanup", autospec=True,
+                                  side_effect=bp.LiveStream.cleanup) as cleanup:
+            request = self.start_request(mock.Mock(port=1))
+            self.assertEqual([self.post("/live/start", request)[0] for _ in range(3)], [200, 200, 503])
+            self.assertEqual(len(bp.streams), 2)
+            self.assertFalse(os.path.exists(cleanup.call_args.args[0].dir))
+            self.post("/live/stop", {"stream": next(iter(bp.streams))})
+            self.assertEqual(self.post("/live/start", request)[0], 200)
+
+    def test_oversized_packet_ends_the_stream(self):
+        ours, theirs = socket.socketpair()
+        stream = object.__new__(bp.LiveStream)
+        stream.sock, stream.ffmpeg, stream.last_access = ours, mock.Mock(), time.time()
+        stream.stop_event, stream.ready = threading.Event(), threading.Event()
+        stream.stop = stream.stop_event.set
+        theirs.sendall(b"\x00" + bytes(4) + (bp.MAX_PACKET + 1).to_bytes(4, "big"))
+        pump = threading.Thread(target=stream.pump, daemon=True)
+        pump.start()
+        pump.join(5)
+        self.assertFalse(pump.is_alive())
+        self.assertTrue(stream.stop_event.is_set())
+        ours.close()
+        theirs.close()
+
     def test_needs_a_token_blink_accepts(self):
         mock.patch.stopall()
         for blink, ours in ((401, 401), (403, 401), (429, 502), (503, 502)):

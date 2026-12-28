@@ -7,6 +7,7 @@ relays, and redirects carry X-Forwarded-Prefix. Also /version. No network needed
 
     python3 -m unittest discover tests
 """
+import http.client
 import importlib.util
 import json
 import os
@@ -107,6 +108,25 @@ class RelayTest(unittest.TestCase):
         self.assertNotIn("x-blink-authorization", sent)
         self.assertFalse([k for k in sent if k.startswith("x-forwarded-")])
         self.assertEqual(sent["x-other"], "kept")
+
+    def post_length(self, path, length, body=b""):
+        """The status for a POST that says it is this long."""
+        conn = http.client.HTTPConnection(*self.proxy.server_address, timeout=10)
+        try:
+            conn.putrequest("POST", path)
+            conn.putheader("Content-Length", str(length))
+            conn.endheaders(body)
+            return conn.getresponse().status
+        finally:
+            conn.close()
+
+    def test_request_size_limits(self):
+        for path, limit in (("/auth/refresh", bp.MAX_JSON), ("/" + self.upstream_url + "/x", bp.MAX_RELAY)):
+            self.assertEqual(self.post_length(path, limit + 1), 413, path)
+            self.assertEqual(self.post_length(path, -1), 400, path)
+            self.assertEqual(self.post_length(path, "x"), 400, path)
+        self.assertEqual(self.post_length("/auth/refresh", 2, b"[]"), 400)
+        self.assertEqual(self.post_length("/" + self.upstream_url + "/x", 2, b"{}"), 200)
 
     def test_basic_auth_alone_is_not_sent_upstream(self):
         status, _, body = self.get("/" + self.upstream_url + "/api/x",

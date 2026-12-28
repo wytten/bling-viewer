@@ -115,6 +115,9 @@ API_UA = "27.0ANDROID_28373244"
 HTML_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 
 PENDING_TTL = 600  # seconds a login may wait for its 2FA pin
+MAX_PENDING = 100  # logins waiting at once; one more drops the oldest
+MAX_JSON = 64 * 1024  # bytes in a request to the proxy itself
+MAX_RELAY = 1024 * 1024  # bytes in a request passed on to Blink
 
 # "Remember this computer": Blink's long-lived OAuth cookies plus the device's hardware_id,
 # kept by the proxy (the browser may be incognito) so later logins can skip the 2FA pin.
@@ -518,6 +521,8 @@ def auth_login(req, browser=None):
         now = time.time()
         for k in [k for k, v in pending.items() if now - v.created > PENDING_TTL]:
             del pending[k]
+        while len(pending) >= MAX_PENDING:
+            del pending[min(pending, key=lambda k: pending[k].created)]
         pending[sid] = login
     return {"2fa_required": True, "session": sid}
 
@@ -569,6 +574,8 @@ def immis_auth_header(serial, client_id, conn_id, liveview_token=""):
             + field(conn_id, 16) + bytes([0x00, 0x00, 0x00, 0x01]))
 
 
+MAX_STREAMS = 8  # each is an ffmpeg
+MAX_PACKET = 1024 * 1024  # bytes; real ones are a few KB
 LIVE_PORTS = {443}  # the only ports a live view server may be on
 
 
@@ -696,6 +703,9 @@ class LiveStream:
                 while len(buf) >= 9:
                     msgtype = buf[0]
                     length = int.from_bytes(buf[5:9], "big")
+                    if length > MAX_PACKET:
+                        print(f"Live view packet of {length} bytes; stopping", file=sys.stderr)
+                        return
                     if len(buf) < 9 + length:
                         break
                     payload = bytes(buf[9:9 + length])
@@ -769,7 +779,12 @@ def live_start(req):
     check_token(str(req["token"]))
     stream = LiveStream(req)
     with streams_lock:
-        streams[stream.id] = stream
+        full = len(streams) >= MAX_STREAMS
+        if not full:
+            streams[stream.id] = stream
+    if full:
+        stream.cleanup()
+        raise ApiError("Too many live views at once; try again later", 503)
     try:
         stream.start()
     except BaseException:
@@ -791,6 +806,20 @@ JSON_ROUTES = dict(AUTH_ROUTES, **{"/live/start": live_start, "/live/stop": live
 
 
 class Handler(SimpleHTTPRequestHandler):
+    timeout = 60  # seconds a client may leave the connection waiting for it
+
+    def body(self, limit):
+        """The request's body, if it has one and it is no longer than limit."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0:
+            raise ApiError("Bad Content-Length", 400)
+        if length > limit:
+            raise ApiError("Request too big", 413)
+        return self.rfile.read(length) if length else b""
+
     def _is_relay(self):
         return re.match(r"^/https?:/", self.path) is not None
 
@@ -884,10 +913,11 @@ class Handler(SimpleHTTPRequestHandler):
     do_DELETE = do_PATCH = do_PUT
 
     def json_route(self, fn):
-        length = int(self.headers.get("Content-Length") or 0)
         browser = Browser(self.headers.get("Cookie"), self.prefix() + "/auth/")
         try:
-            req = json.loads(self.rfile.read(length) or b"{}")
+            req = json.loads(self.body(MAX_JSON) or b"{}")
+            if not isinstance(req, dict):
+                raise ValueError
             status, result = 200, fn(req, browser) if fn in BROWSER_ROUTES else fn(req)
         except ValueError:
             status, result = 400, {"message": "Bad JSON"}
@@ -911,8 +941,11 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(403, f"Host not allowed: {host}")
             return
 
-        length = int(self.headers.get("Content-Length") or 0)
-        body = self.rfile.read(length) if length else None
+        try:
+            body = self.body(MAX_RELAY) or None
+        except ApiError as e:
+            self.send_error(e.status, str(e))
+            return
         # The page sends Blink's token as X-Blink-Authorization, so that Authorization can
         # carry a reverse proxy's basic auth; that, and X-Forwarded-*, never go to Blink.
         headers = {k: v for k, v in self.headers.items()

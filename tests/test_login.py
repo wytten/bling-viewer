@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -245,6 +246,12 @@ class LoginTest(unittest.TestCase):
         self.assertEqual((tokens["tier"], tokens["account_id"], tokens["expires_in"]), ("u000", 42, 3600))
         self.assertEqual(self.blink.remember_me_values, ["false"])
         self.assertFalse(any(os.path.exists(p) for p in self.device_files()))
+
+    def test_pending_logins_are_limited(self):
+        with mock.patch.object(bp, "MAX_PENDING", 2), mock.patch.dict(bp.pending, clear=True):
+            body = {"email": EMAIL, "password": PASSWORD}
+            sids = [self.post("/auth/login", body)[1]["session"] for _ in range(3)]
+            self.assertEqual(list(bp.pending), sids[1:])
 
     def test_without_remember_pin_is_asked_every_time(self):
         self.login()
