@@ -120,6 +120,15 @@ class RelayTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_other_sites_may_not_use_it(self):
+        _, headers, _ = self.get("/" + self.upstream_url + "/api/x", {"Origin": "https://example.com"})
+        self.assertEqual([h for h in headers if h.lower().startswith("access-control-")], [])
+        req = urllib.request.Request(self.base + "/" + self.upstream_url + "/api/x", method="OPTIONS")
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, timeout=10)
+        self.assertEqual(e.exception.code, 501)
+        e.exception.close()
+
     def test_request_size_limits(self):
         for path, limit in (("/auth/refresh", bp.MAX_JSON), ("/" + self.upstream_url + "/x", bp.MAX_RELAY)):
             self.assertEqual(self.post_length(path, limit + 1), 413, path)

@@ -31,7 +31,7 @@ You can also run the proxy by hand: `./bling-proxy.py [port]` (default 3000, lis
 
 ## What bling-proxy.py does
 * **Relays API calls.** The page requests `/https://rest-<region>.immedia-semi.com/...` and the
-  proxy forwards it, adding CORS headers. Only `immedia-semi.com` hosts are relayed, so it can't be
+  proxy forwards it; to the browser it is the same site, so CORS never comes into it. Only `immedia-semi.com` hosts are relayed, so it can't be
   used as an open proxy.
 * **Signs in with Blink's OAuth.** Blink retired the old `/api/v5/account/login` endpoint (it now
   answers "An app update is required"). Current Blink apps use OAuth 2.0 with PKCE at

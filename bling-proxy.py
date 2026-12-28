@@ -2,8 +2,8 @@
 """Serve bling-viewer and relay Blink API calls so the browser needs no CORS bypass.
 
 Requests for /https://<host>/<path> are forwarded to https://<host>/<path> and the
-response is returned with permissive CORS headers. Everything else is served as a
-static file from this directory. Standard library only.
+response is returned, without CORS headers: only the viewer's own pages may use this.
+Everything else is served as a static file from this directory. Standard library only.
 
 Blink's OAuth v2 login (PKCE, cookies, CSRF token scraped from HTML) can't run in
 the browser, so it is done here behind three local JSON endpoints:
@@ -80,14 +80,6 @@ DROP_REQUEST = {"host", "origin", "referer", "connection", "accept-encoding",
                 "cookie"}  # the page's own (DEVICE_COOKIE), never Blink's
 DROP_RESPONSE = {"connection", "transfer-encoding", "keep-alive", "content-length",
                  "content-encoding", "upgrade"}
-
-CORS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "*",
-    "Access-Control-Allow-Headers": "*",
-    "Access-Control-Max-Age": "86400",
-}
-
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -855,12 +847,6 @@ class Handler(SimpleHTTPRequestHandler):
         # A reverse proxy may merge the "//" after the scheme (Apache's MergeSlashes).
         return re.sub(r"^/(https?):/+", r"\1://", self.path)
 
-    def do_OPTIONS(self):
-        self.send_response(204)
-        for k, v in CORS.items():
-            self.send_header(k, v)
-        self.end_headers()
-
     # The viewer's own files: the browser may keep them but must check they're current
     # (a 304 if so), so a page reloaded after publishing runs what /version says.
     static = False
@@ -1011,8 +997,6 @@ class Handler(SimpleHTTPRequestHandler):
                     continue
                 if k.lower() == "location" and re.match(r"^https?://", v):
                     v = self.prefix() + "/" + v
-                self.send_header(k, v)
-            for k, v in CORS.items():
                 self.send_header(k, v)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
