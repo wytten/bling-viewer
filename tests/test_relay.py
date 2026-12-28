@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -68,6 +69,9 @@ class RelayTest(unittest.TestCase):
         threading.Thread(target=self.upstream.serve_forever, daemon=True).start()
 
         self.saved_host = bp.ALLOWED_HOST
+        schemes = mock.patch.object(bp, "RELAY_SCHEMES", {"http"})  # the fake upstream has no TLS
+        schemes.start()
+        self.addCleanup(schemes.stop)
         bp.ALLOWED_HOST = re.compile(r"^127\.0\.0\.1$")
         bp.Handler.log_message = lambda *a: None
         self.root = None
@@ -119,6 +123,12 @@ class RelayTest(unittest.TestCase):
             return conn.getresponse().status
         finally:
             conn.close()
+
+    def test_http_is_not_relayed(self):
+        with mock.patch.object(bp, "RELAY_SCHEMES", {"https"}), mock.patch.object(bp.opener, "open") as sent:
+            for path in ("/http://127.0.0.1/api/x", "/http:/127.0.0.1/api/x"):
+                self.assertEqual(self.get(path, {"X-Blink-Authorization": "Bearer t"})[0], 403)
+            sent.assert_not_called()
 
     def test_other_sites_may_not_use_it(self):
         _, headers, _ = self.get("/" + self.upstream_url + "/api/x", {"Origin": "https://example.com"})

@@ -73,6 +73,7 @@ DEBUG = bool(os.environ.get("BLING_PROXY_DEBUG"))
 
 # Only relay to Blink's servers so this can't be used as an open proxy.
 ALLOWED_HOST = re.compile(r"(^|\.)immedia-semi\.com$")
+RELAY_SCHEMES = {"https"}  # never http, which would send Blink's token in the clear
 
 DROP_REQUEST = {"host", "origin", "referer", "connection", "accept-encoding",
                 "content-length", "keep-alive", "upgrade", "te",
@@ -953,6 +954,9 @@ class Handler(SimpleHTTPRequestHandler):
     def relay(self):
         url = self._relay_url()
         host = urlsplit(url).hostname or ""
+        if urlsplit(url).scheme not in RELAY_SCHEMES:
+            self.send_error(403, "Only https is relayed")
+            return
         if not ALLOWED_HOST.search(host):
             self.send_error(403, f"Host not allowed: {host}")
             return
