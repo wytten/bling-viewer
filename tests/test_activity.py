@@ -383,6 +383,7 @@ class ActivityTest(unittest.TestCase):
         """The harness is at /tests/, so the page thinks it is part of a site there."""
         r = self.run_activity("empty", action="cameras")
         self.assertEqual(r["crumbs"], ["mintyfresh › Blink /"])
+        self.assertTrue(r["crumbClickable"], "something lies over the breadcrumbs")
         self.assertFalse(r["pageOverflows"], "the breadcrumbs pushed the page past the window")
 
     def test_names_are_text_not_markup(self):

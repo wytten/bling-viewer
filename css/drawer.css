@@ -30,6 +30,18 @@ body > .crumbs
     padding: 8px 12px;
 }
 
+/* Bling Desktop's strip for dragging its window: it lies over the top 30px. */
+.has-crumbs #draggable-window
+{
+    display: none;
+}
+
+/* Nothing behind the sign-in dialog can be clicked; its own breadcrumbs can. */
+body:has(#login[open]) > .crumbs
+{
+    visibility: hidden;
+}
+
 #login .crumbs
 {
     padding: 12px 24px 0;
