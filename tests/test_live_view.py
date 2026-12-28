@@ -314,6 +314,30 @@ class LiveViewTest(unittest.TestCase):
         popen.assert_not_called()
         self.assertEqual(bp.streams, {})
 
+    def test_bad_client_id_starts_nothing(self):
+        for client_id in ("x", "-1", str(2 ** 32)):
+            server = f"immis://127.0.0.1:1/c?client_id={client_id}"
+            with self.subTest(client_id), mock.patch.object(bp.subprocess, "Popen") as popen:
+                status, _ = self.post("/live/start", self.start_request(mock.Mock(port=1), server=server))
+                self.assertEqual(status, 400)
+                popen.assert_not_called()
+                self.assertEqual(bp.streams, {})
+
+    def test_failed_start_leaves_nothing_behind(self):
+        made, init = [], bp.LiveStream.__init__
+
+        def record(stream, req):
+            init(stream, req)
+            made.append(stream)
+        for error in (ValueError("odd"), OSError("no route"), RuntimeError("bug")):
+            with self.subTest(error), mock.patch.object(bp.LiveStream, "__init__", record), \
+                    mock.patch.object(bp.socket, "create_connection", side_effect=error):
+                with self.assertRaises((bp.ApiError, type(error))):
+                    bp.live_start(self.start_request(mock.Mock(port=1)))
+            self.assertEqual(bp.streams, {})
+            self.assertIsNotNone(made[-1].ffmpeg.poll(), "ffmpeg still running")
+            self.assertFalse(os.path.exists(made[-1].dir))
+
     def test_needs_a_token_blink_accepts(self):
         mock.patch.stopall()
         for blink, ours in ((401, 401), (403, 401), (429, 502), (503, 502)):

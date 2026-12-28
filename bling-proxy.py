@@ -619,6 +619,10 @@ class LiveStream:
             raise ApiError(f"Unsupported live view server: {req['server']}", 502)
         if not self.serial:
             raise ApiError("Camera serial number unknown", 400)
+        self.conn_id = self.target.path.split("/")[-1].split("__")[0]
+        self.client_id = int(parse_qs(self.target.query).get("client_id", ["0"])[0])
+        if not 0 <= self.client_id < 2 ** 32:
+            raise ApiError("Bad client_id", 400)
         self.address = live_address(self.target)
         self.dir = tempfile.mkdtemp(prefix=f"bling-live-{self.camera_id}-")
         self.stop_event = threading.Event()
@@ -638,15 +642,13 @@ class LiveStream:
             self.cleanup()
             raise ApiError("Live view needs ffmpeg installed", 500)
 
-        conn_id = self.target.path.split("/")[-1].split("__")[0]
-        client_id = parse_qs(self.target.query).get("client_id", ["0"])[0]
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE  # Blink's immis servers aren't publicly verifiable (blinkpy does the same)
         try:
-            raw = socket.create_connection(self.address, timeout=15)
-            self.sock = ctx.wrap_socket(raw, server_hostname=self.target.hostname)
-            self.sock.sendall(immis_auth_header(self.serial, client_id, conn_id, self.liveview_token))
+            self.sock = socket.create_connection(self.address, timeout=15)
+            self.sock = ctx.wrap_socket(self.sock, server_hostname=self.target.hostname)
+            self.sock.sendall(immis_auth_header(self.serial, self.client_id, self.conn_id, self.liveview_token))
         except OSError as e:
             self.stop()
             print(f"Cannot connect to live view server: {e}", file=sys.stderr)
@@ -768,7 +770,11 @@ def live_start(req):
     stream = LiveStream(req)
     with streams_lock:
         streams[stream.id] = stream
-    stream.start()
+    try:
+        stream.start()
+    except BaseException:
+        stream.stop()  # whatever went wrong, leave no ffmpeg, connection or files behind
+        raise
     return {"camera_id": int(stream.camera_id), "stream": stream.id,
             "url": f"live/{stream.id}/index.m3u8"}
 
