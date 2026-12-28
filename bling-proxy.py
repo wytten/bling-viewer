@@ -871,6 +871,10 @@ class Handler(SimpleHTTPRequestHandler):
             self.static = True
             super().do_GET()
 
+    def list_directory(self, path):
+        """A folder without an index.html: not found, rather than a list of its files."""
+        self.send_error(404)
+
     def do_HEAD(self):
         self.static = not self._is_relay()
         self.relay() if self._is_relay() else super().do_HEAD()

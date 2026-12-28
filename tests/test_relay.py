@@ -124,6 +124,11 @@ class RelayTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_folders_are_not_listed(self):
+        self.assertEqual(self.get("/js/")[0], 404)
+        self.assertEqual(self.get("/js/main.js")[0], 200)
+        self.assertEqual(self.get("/")[0], 200)
+
     def test_http_is_not_relayed(self):
         with mock.patch.object(bp, "RELAY_SCHEMES", {"https"}), mock.patch.object(bp.opener, "open") as sent:
             for path in ("/http://127.0.0.1/api/x", "/http:/127.0.0.1/api/x"):
