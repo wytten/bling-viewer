@@ -1,5 +1,8 @@
 (function(interactors)
 {
+    // camera id -> the proxy's id for its live view, which it takes to stop it
+    var liveStreams = {};
+
     function CameraInteractor()
     {
         
@@ -302,6 +305,7 @@
 						contentType: 'application/json',
 						success: function (data)
 						{
+							liveStreams[camera] = data.stream;
 							listener.onSuccess(data);
 						},
 						error: function (jqxhr, textStatus, error)
@@ -320,7 +324,7 @@
 				({
 					type: "POST",
 					url: "live/stop",
-					data: JSON.stringify({camera_id: camera}),
+					data: JSON.stringify({stream: liveStreams[camera]}),
 					dataType: 'json',
 					contentType: 'application/json',
 					success: function (data)

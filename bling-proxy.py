@@ -27,8 +27,10 @@ file if there is one, e.g. in a copy deployed without .git), shown in the drawer
 Live view: Blink streams over its own "immis" protocol, which browsers can't play.
 POST /live/start {camera_id, network_id, serial, server, command_id, polling_interval,
 token, region} connects to that stream, pipes it through ffmpeg (required for live
-view) and returns {url} of an HLS playlist served from /live/<camera_id>/.
-POST /live/stop {camera_id} ends it; streams also stop when the player goes idle.
+view) and returns {stream, url}: a random id, and an HLS playlist served from
+/live/<stream>/. Only the page that started it knows the id, which is what it takes to
+watch or stop it. POST /live/stop {stream} ends it; streams also stop when the player
+goes idle.
 
 Behind a reverse proxy the viewer can live under a path (e.g. /blink/): its URLs are
 relative to the page, and the proxy prefixes relayed redirects with X-Forwarded-Prefix.
@@ -549,7 +551,7 @@ BROWSER_ROUTES = {auth_login, auth_verify}  # these also get the request's Brows
 LIVE_IDLE = 30  # stop a stream when the player hasn't fetched anything for this long
 POLL_FAILURES = 3  # stop a stream when this many command polls in a row fail
 LATENCY_PACKET = bytes([0x12, 0x00, 0x00, 0x03, 0xE8, 0x00, 0x00, 0x00, 0x18] + [0] * 24)
-streams = {}    # camera id -> LiveStream
+streams = {}    # stream id (random, known only to the page that started it) -> LiveStream
 streams_lock = threading.Lock()
 
 
@@ -567,6 +569,7 @@ def immis_auth_header(serial, client_id, conn_id, liveview_token=""):
 
 class LiveStream:
     def __init__(self, req):
+        self.id = secrets.token_urlsafe(16)
         self.camera_id = str(int(req["camera_id"]))
         self.network_id = str(int(req["network_id"]))
         self.command_id = req.get("command_id")
@@ -700,8 +703,7 @@ class LiveStream:
             return
         self.stop_event.set()
         with streams_lock:
-            if streams.get(self.camera_id) is self:
-                del streams[self.camera_id]
+            streams.pop(self.id, None)
         if self.sock:
             try:
                 self.sock.close()
@@ -726,20 +728,20 @@ def live_start(req):
     for k in ("camera_id", "network_id", "server", "token", "region"):
         if not req.get(k):
             raise ApiError(f"{k} is required", 400)
-    live_stop(req)
     stream = LiveStream(req)
     with streams_lock:
-        streams[stream.camera_id] = stream
+        streams[stream.id] = stream
     stream.start()
-    return {"camera_id": int(stream.camera_id), "url": f"live/{stream.camera_id}/index.m3u8"}
+    return {"camera_id": int(stream.camera_id), "stream": stream.id,
+            "url": f"live/{stream.id}/index.m3u8"}
 
 
 def live_stop(req):
     with streams_lock:
-        stream = streams.get(str(req.get("camera_id")))
+        stream = streams.get(str(req.get("stream")))
     if stream:
         stream.stop()
-    return {"camera_id": req.get("camera_id")}
+    return {"stopped": bool(stream)}
 
 
 JSON_ROUTES = dict(AUTH_ROUTES, **{"/live/start": live_start, "/live/stop": live_stop})
@@ -801,7 +803,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
     def live_file(self):
-        m = re.match(r"^/live/(\d+)/([\w.-]+\.(m3u8|ts))(\?.*)?$", self.path)
+        m = re.match(r"^/live/([\w-]+)/([\w.-]+\.(m3u8|ts))(\?.*)?$", self.path)
         with streams_lock:
             stream = streams.get(m.group(1)) if m else None
         path = os.path.join(stream.dir, m.group(2)) if stream else None

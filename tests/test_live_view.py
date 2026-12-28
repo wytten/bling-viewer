@@ -169,7 +169,9 @@ class LiveViewTest(unittest.TestCase):
         fake.start()
         status, resp = self.post("/live/start", self.start_request(fake))
         self.assertEqual(status, 200, resp)
-        self.assertEqual(resp, {"camera_id": 555, "url": "live/555/index.m3u8"})
+        sid = resp["stream"]
+        self.assertGreaterEqual(len(sid), 20)
+        self.assertEqual(resp, {"camera_id": 555, "stream": sid, "url": f"live/{sid}/index.m3u8"})
 
         # The proxy authenticated the way Blink expects.
         self.assertEqual(fake.header, bp.immis_auth_header("G8T1ABCDEF", "42", "CONN1234567890", "LVTOKEN123"))
@@ -183,7 +185,7 @@ class LiveViewTest(unittest.TestCase):
             return status == 200 and len(segments) >= 2
 
         self.assertTrue(self.wait_for(have_segments), "no HLS segments produced")
-        status, ctype, seg = self.get(f"/live/555/{segments[-1]}")
+        status, ctype, seg = self.get(f"/live/{sid}/{segments[-1]}")
         self.assertEqual((status, ctype), (200, "video/mp2t"))
         self.assertEqual(seg[:1], b"\x47")
         if shutil.which("ffprobe"):
@@ -195,10 +197,14 @@ class LiveViewTest(unittest.TestCase):
         # Keep-alive and latency packets were sent.
         self.assertTrue(self.wait_for(lambda: fake.keepalives >= 1 and fake.stats >= 2))
 
-        stream = bp.streams["555"]
-        status, _ = self.post("/live/stop", {"camera_id": 555})
-        self.assertEqual(status, 200)
-        self.assertNotIn("555", bp.streams)
+        # Knowing the camera's id is not enough to watch or stop it.
+        self.assertEqual(self.get("/live/555/index.m3u8")[0], 404)
+        self.assertEqual(self.post("/live/stop", {"camera_id": 555}), (200, {"stopped": False}))
+        self.assertIn(sid, bp.streams)
+
+        stream = bp.streams[sid]
+        self.assertEqual(self.post("/live/stop", {"stream": sid}), (200, {"stopped": True}))
+        self.assertNotIn(sid, bp.streams)
         self.assertFalse(os.path.exists(stream.dir))
         self.assertIsNotNone(stream.ffmpeg.poll(), "ffmpeg still running")
         self.assertTrue(fake.closed.wait(5), "stream connection not closed")
@@ -238,13 +244,25 @@ class LiveViewTest(unittest.TestCase):
         self.assertEqual(self.poll_with([(503, b""), None, running, (200, b"null"), (500, b"{}"), done]), 6)
         self.assertEqual(self.poll_with([running, None, (503, b""), None]), 4)  # three in a row
 
+    def test_same_camera_twice_is_two_streams(self):
+        """Another request for a camera leaves the stream already showing alone."""
+        started = []
+        for _ in range(2):
+            fake = FakeImmisServer(self.workdir)
+            fake.start()
+            status, resp = self.post("/live/start", self.start_request(fake))
+            self.assertEqual(status, 200, resp)
+            started.append(resp["stream"])
+        self.assertNotEqual(*started)
+        self.assertEqual(set(started), set(bp.streams))
+
     def test_idle_stream_stops(self):
         bp.LIVE_IDLE = 2
         fake = FakeImmisServer(self.workdir)
         fake.start()
         status, resp = self.post("/live/start", self.start_request(fake))
         self.assertEqual(status, 200, resp)
-        stream = bp.streams["555"]
+        stream = bp.streams[resp["stream"]]
         self.assertTrue(self.wait_for(lambda: stream.stop_event.is_set(), timeout=8),
                         "idle stream kept running")
         self.assertTrue(self.wait_for(lambda: not os.path.exists(stream.dir)), "temp dir not removed")

@@ -41,8 +41,9 @@ You can also run the proxy by hand: `./bling-proxy.py [port]` (default 3000, lis
   [blinkpy](https://github.com/fronzbot/blinkpy).
 * **Streams live view.** Blink sends live video over its own "immis" protocol, which browsers can't
   play. `/live/start` connects to the camera's stream, sends Blink's keep-alives, and pipes the
-  video through `ffmpeg` into an HLS playlist under `/live/<camera_id>/`, which the page plays with
-  hls.js. A stream stops when you click stop, when Blink ends the session, or 30 seconds after the
+  video through `ffmpeg` into an HLS playlist under `/live/<stream>/`, which the page plays with
+  hls.js. `<stream>` is a random id that only that page is given, so nobody else can watch or stop
+  it. A stream stops when you click stop, when Blink ends the session, or 30 seconds after the
   page stops fetching it.
 * **Serves the viewer.** Everything else is served as static files from the repository.
 
