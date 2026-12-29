@@ -335,9 +335,9 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(r["dotsDuring"], ["rgb(229, 57, 53)"])
         self.assertEqual(r["dotsAt700ms"], ["rgb(229, 57, 53)"])  # lit at least a second
         self.assertEqual(r["dotsAfter"], [])
-        # The countdown above the card size control, back to a minute after a check.
-        self.assertRegex(r["countdownBefore"], r"^Next check in ([1-5]?[0-9]|60)s$")
-        self.assertEqual(r["countdownAfter"], "Next check in 60s")
+        # When the next check is, above the card size control: a time, not a countdown.
+        self.assertRegex(r["countdownBefore"], r"^Next poll at \d{1,2}:\d\d [AP]M$")
+        self.assertRegex(r["countdownAfter"], r"^Next poll at \d{1,2}:\d\d [AP]M$")
 
     def test_refresh_on_picking_a_location_tab(self):
         r = self.run_activity("armed", action="refresh", mode="tab")
@@ -348,7 +348,7 @@ class ActivityTest(unittest.TestCase):
         r = self.run_activity("armed", action="refresh", mode="click")
         self.assertEqual(r["errors"], [])
         self.assertEqual(r["statusRequests"], ["GET /network/1/camera/10"])
-        self.assertEqual(r["countdownAfter"], "Next check in 60s")
+        self.assertRegex(r["countdownAfter"], r"^Next poll at \d{1,2}:\d\d [AP]M$")
 
     def test_refresh_skips_a_hidden_card(self):
         r = self.run_activity("armed", action="refresh", mode="hidden")
@@ -400,7 +400,7 @@ class ActivityTest(unittest.TestCase):
         self.assertFalse(t["overflows"])
         self.assertEqual(t["bottom"], t["windowHeight"])  # at the bottom even with few cards
         self.assertTrue(t["countdownLeftOfSize"])
-        self.assertRegex(t["countdownText"], r"^Next check in \d+s$")
+        self.assertRegex(t["countdownText"], r"^Next poll at \d{1,2}:\d\d [AP]M$")
 
     def test_record_live_view(self):
         # Chrome records the video element; "canvas" is the fallback for browsers without

@@ -327,7 +327,7 @@
                 // The tray along the bottom: the auto-refresh's next check, and the card size.
                 // The cards go above it (#networkContainer is put before it), never under it.
                 var tray = $("<div/>", {id: "tray"}).appendTo($(".content"));
-                $("<div/>", {id: "refresh-countdown", title: "Check now"}).appendTo(tray).click(function() { self.refresh(); });
+                $("<div/>", {id: "refresh-countdown", title: "Poll now"}).appendTo(tray).click(function() { self.refresh(); });
                 sizer.appendTo(tray);
                 slider.change(function()
                 {
@@ -373,14 +373,16 @@
         // Only cards shown (on the location tab picked), of an armed location (as the lock in its
         // tab shows it) with motion detection on: the only ones Blink records motion for. Cards
         // in live view or busy (a button disabled) are left alone; errors stay quiet.
-        // A tick a second counts down to the next check, shown above the card size control.
+        // A tick a second starts the check when it is due; when, is shown above the card size
+        // control as a time, not a countdown, which changed the page every second (and seemed
+        // to keep title tooltips from showing).
         startRefresh : {
             value: function()
             {
                 clearInterval(self.refreshTimer);
                 self.nextRefresh = Date.now() + 60000;
                 self.refreshTimer = setInterval(self.tickRefresh, 1000);
-                self.showCountdown();
+                self.showNextPoll();
                 if(!self.refreshOnShow)
                 {
                     self.refreshOnShow = true;
@@ -393,15 +395,13 @@
             value: function()
             {
                 if(Date.now() >= self.nextRefresh) self.refresh();
-                else self.showCountdown();
             },
             enumerable: false
         },
-        showCountdown : {
+        showNextPoll : {
             value: function()
             {
-                var seconds = Math.max(0, Math.ceil((self.nextRefresh - Date.now()) / 1000));
-                $("#refresh-countdown").text("Next check in " + seconds + "s");
+                $("#refresh-countdown").text("Next poll at " + moment(self.nextRefresh).format("h:mm A"));
             },
             enumerable: false
         },
@@ -414,9 +414,9 @@
                     self.refreshTimer = null;
                     return;
                 }
-                if(document.hidden) return;  // the countdown waits at 0 until the tab is back
+                if(document.hidden) return;  // waits, overdue, until the tab is back
                 self.nextRefresh = Date.now() + 60000;
-                self.showCountdown();
+                self.showNextPoll();
                 var busy = function(card)
                 {
                     return !card.closest("body").length || card.find(".live-view-button").hasClass("live") ||
