@@ -356,6 +356,30 @@
 {
   float: right;
 }
+
+/* A tooltip from data-tip, to the icon's left (above, the card's picture covers it):
+   on hover, or on tap (focus), since some browsers show no title tooltips */
+.tip
+{
+  position: relative;
+  outline: none;
+}
+
+.tip:hover::after, .tip:focus::after
+{
+  content: attr(data-tip);
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  font: 12px/1.4 sans-serif;
+  white-space: nowrap;
+  z-index: 10;
+}
   
 #login .progress
 {

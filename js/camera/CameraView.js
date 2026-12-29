@@ -148,7 +148,9 @@
                     var batteryTitle = "Voltage " + data.battery_voltage + (data.battery_check_time ? " (" + moment(data.battery_check_time).fromNow() + ")" : "");
                     // Blink sends no battery state, only a voltage: about 165 on fresh batteries.
                     var level = data.battery_voltage > 125 ? "full" : "quarter";
-                    icons += "<i class='fas fa-battery-" + level + "' title='" + escapeHtml(batteryTitle) + "'></i>";
+                    // data-tip, not title: a CSS tooltip, shown on hover or tap where the browser's isn't
+                    icons += "<i class='fas fa-battery-" + level + " tip' tabindex='0' aria-label='" + escapeHtml(batteryTitle) +
+                             "' data-tip='" + escapeHtml(batteryTitle) + "'></i>";
                 }
 
                 var description = "Updated " + moment(data.updated_at).format("YYYY-MM-DD HH:mm");
