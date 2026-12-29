@@ -47,6 +47,14 @@ class EchoHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if self.path == "/html":
+            data = b"<script>alert(1)</script>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         data = json.dumps({"path": self.path, "headers": dict(self.headers.items())}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -112,6 +120,13 @@ class RelayTest(unittest.TestCase):
         self.assertNotIn("x-blink-authorization", sent)
         self.assertFalse([k for k in sent if k.startswith("x-forwarded-")])
         self.assertEqual(sent["x-other"], "kept")
+
+    def test_markup_comes_back_as_plain_text(self):
+        status, headers, _ = self.get("/" + self.upstream_url + "/html")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "text/plain; charset=utf-8")
+        _, headers, _ = self.get("/" + self.upstream_url + "/api/x")
+        self.assertEqual(headers["Content-Type"], "application/json")
 
     def post_length(self, path, length, body=b""):
         """The status for a POST that says it is this long."""

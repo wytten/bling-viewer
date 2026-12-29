@@ -955,6 +955,19 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # Blink's markup types that a browser would run as a page on this origin.
+    ACTIVE_TYPES = re.compile(r"html|xml|svg", re.I)
+
+    def _relay_header(self, k, v):
+        """A Blink response header as sent on to the page, or None to drop it."""
+        if k in DROP_RESPONSE or k.startswith("access-control-"):
+            return None
+        if k == "location" and re.match(r"^https?://", v):
+            return self.prefix() + "/" + v
+        if k == "content-type" and self.ACTIVE_TYPES.search(v):
+            return "text/plain; charset=utf-8"  # the page only wants JSON and media
+        return v
+
     def relay(self):
         url = self._relay_url()
         host = urlsplit(url).hostname or ""
@@ -1001,11 +1014,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Server", self.version_string())
             self.send_header("Date", self.date_time_string())
             for k, v in resp.headers.items():
-                if k.lower() in DROP_RESPONSE or k.lower().startswith("access-control-"):
-                    continue
-                if k.lower() == "location" and re.match(r"^https?://", v):
-                    v = self.prefix() + "/" + v
-                self.send_header(k, v)
+                v = self._relay_header(k.lower(), v)
+                if v is not None:
+                    self.send_header(k, v)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             if self.command != "HEAD":
