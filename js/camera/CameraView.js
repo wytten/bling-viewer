@@ -153,7 +153,7 @@
                              "' data-tip='" + escapeHtml(batteryTitle) + "'></i>";
                 }
 
-                var description = "Updated " + moment(data.updated_at).format("YYYY-MM-DD HH:mm");
+                var description = moment(data.updated_at).format("YYYY-MM-DD h:mm A");
 
                 card.find(".description").text(description);
                 card.find(".icons").html(icons);
