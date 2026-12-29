@@ -962,6 +962,8 @@ class Handler(SimpleHTTPRequestHandler):
         """A Blink response header as sent on to the page, or None to drop it."""
         if k in DROP_RESPONSE or k.startswith("access-control-"):
             return None
+        if re.search(r"[\r\n]", v):
+            return None  # a folded or forged value would split the response (CWE-113)
         if k == "location" and re.match(r"^https?://", v):
             return self.prefix() + "/" + v
         if k == "content-type" and self.ACTIVE_TYPES.search(v):

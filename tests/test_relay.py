@@ -47,6 +47,10 @@ class EchoHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if self.path == "/folded":
+            self.wfile.write(b"HTTP/1.1 200 OK\r\nX-Folded: one\r\n two\r\n"
+                             b"Content-Length: 0\r\n\r\n")
+            return
         if self.path == "/html":
             data = b"<script>alert(1)</script>"
             self.send_response(200)
@@ -127,6 +131,11 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(headers["Content-Type"], "text/plain; charset=utf-8")
         _, headers, _ = self.get("/" + self.upstream_url + "/api/x")
         self.assertEqual(headers["Content-Type"], "application/json")
+
+    def test_header_with_a_line_break_is_dropped(self):
+        status, headers, _ = self.get("/" + self.upstream_url + "/folded")
+        self.assertEqual(status, 200)
+        self.assertIsNone(headers["X-Folded"])
 
     def post_length(self, path, length, body=b""):
         """The status for a POST that says it is this long."""
