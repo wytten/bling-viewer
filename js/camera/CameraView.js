@@ -133,7 +133,11 @@
         updateContent : {
             value: function(card, data)
             {
-                var icons = "";
+                // Beside the battery: it is the camera's reading, not the update's.
+                var temperature = g_user.temp_units == "c"
+                    ? round((5/9) * (data.temperature - 32), 1) + "ºC"
+                    : data.temperature + "ºF";
+                var icons = "<span class='temperature'>" + escapeHtml(String(temperature)) + "</span> ";
 
                 if(data.ac_power)
                 {
@@ -146,26 +150,9 @@
                     var level = data.battery_voltage > 125 ? "full" : "quarter";
                     icons += "<i class='fas fa-battery-" + level + "' title='" + escapeHtml(batteryTitle) + "'></i>";
                 }
-                    
-                var temperature;
-                
-                if(g_user.temp_units == "c")
-                {
-                    temperature = round(((5/9) * (data.temperature - 32)) , 1);
-                    temperature += "ºC";
-                }
-                else
-                {
-                    temperature = data.temperature + "ºF";
-                    
-                    temperature += "(" + round(((5/9) * (data.temperature - 32)) , 1);
-                    temperature += "ºC)";
-                }
-                    
-                var description = temperature + " - Updated ";
 
-                description += moment(data.updated_at).format("YYYY-MM-DD HH:mm");
-               
+                var description = "Updated " + moment(data.updated_at).format("YYYY-MM-DD HH:mm");
+
                 card.find(".description").text(description);
                 card.find(".icons").html(icons);
                 card.find(".mdl-button").attr("disabled", false);
