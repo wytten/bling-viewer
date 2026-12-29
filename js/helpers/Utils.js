@@ -30,6 +30,13 @@ function escapeHtml(text)
     return String(text).replace(/[&<>"']/g, function(c) { return "&#" + c.charCodeAt(0) + ";"; });
 }
 
+// An element's tooltip (the .tip CSS one, which shows at once and on tap), and what a
+// screen reader says for it.
+function setTip(element, text)
+{
+    return element.attr({"data-tip": text, "aria-label": text});
+}
+
 function round(value, numDec)
 {
     var dec = Math.pow(10, numDec);

@@ -357,8 +357,14 @@
   float: right;
 }
 
+/* MDL makes it 90% wide, which keeps the icons short of the card's right edge */
+.demo-card-square.mdl-card .mdl-card__supporting-text
+{
+  width: auto;
+}
+
 /* A tooltip from data-tip, to the icon's left (above, the card's picture covers it):
-   on hover, or on tap (focus), since some browsers show no title tooltips */
+   on hover, or on tap (focus), at once, not after the browser's delay for a title */
 .tip
 {
   position: relative;
@@ -379,6 +385,25 @@
   font: 12px/1.4 sans-serif;
   white-space: nowrap;
   z-index: 10;
+}
+
+/* Above, for the card's buttons: to their left is off the card. MDL clips a button to
+   its box (its ripple has its own clip), which would hide the tooltip. */
+.mdl-button.tip-above
+{
+  overflow: visible;
+}
+
+.tip-above:hover::after, .tip-above:focus::after
+{
+  left: 0;
+  right: auto;
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform: none;
+  text-transform: none;
+  font-weight: normal;
+  letter-spacing: normal;
 }
   
 #login .progress

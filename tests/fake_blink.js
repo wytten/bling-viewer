@@ -295,7 +295,7 @@
             {
                 return {
                     armed: arm().hasClass("armed"), armTitle: arm().attr("title"),
-                    frontDoor: motion(10).find(".action").hasClass("fa-bell"), frontDoorTitle: motion(10).attr("title"),
+                    frontDoor: motion(10).find(".action").hasClass("fa-bell"), frontDoorTitle: motion(10).attr("data-tip"),
                     laundry: motion(11).find(".action").hasClass("fa-bell"),
                     activeTab: $(".content .tabs li.active").text()
                 };
@@ -416,14 +416,14 @@
                 waitFor(function() { return video[0].videoWidth > 0; }, function()
                 {
                     button().click();
-                    report.recording = {title: button().attr("title"), stop: button().find(".action").hasClass("fa-stop")};
+                    report.recording = {title: button().attr("data-tip"), stop: button().find(".action").hasClass("fa-stop")};
                     setTimeout(function()
                     {
                         button().click();
                         waitFor(function() { return report.downloads.length || report.toasts.length; }, function()
                         {
                             clearInterval(painter);
-                            report.stopped = {title: button().attr("title"), circle: button().find(".action").hasClass("fa-circle")};
+                            report.stopped = {title: button().attr("data-tip"), circle: button().find(".action").hasClass("fa-circle")};
                             finish();
                         });
                     }, 1500);

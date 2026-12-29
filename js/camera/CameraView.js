@@ -27,19 +27,19 @@
                 var title = $("<div/>", {class: "mdl-card__title mdl-card--expand", html: loading + "<h2 class='mdl-card__title-text'>" + escapeHtml(data.name) + "</h2>"});
                 var text = $("<div/>", {class: "mdl-card__supporting-text", html: "<div class='description'></div><div class='icons'></div>"});
                 var actions = $("<div/>", {class: "mdl-card__actions mdl-card--border", 
-                                            html: "<a class='thumbnail-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='Take a new snapshot'>" +
+                                            html: "<a class='thumbnail-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect tip tip-above' data-tip='Take a new snapshot' aria-label='Take a new snapshot'>" +
                                                     "<i class='action fas fa-camera'></i>" + 
                                                     "</a>" +
-                                                    "<a class='live-view-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='Start live view'>" +
+                                                    "<a class='live-view-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect tip tip-above' data-tip='Start live view' aria-label='Start live view'>" +
                                                     "<i class='action fas fa-eye'></i>" +
                                                     "</a>" +
-                                                    "<a class='record-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='Record live view'>" +
+                                                    "<a class='record-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect tip tip-above' data-tip='Record live view' aria-label='Record live view'>" +
                                                     "<i class='action fas fa-circle'></i>" +
                                                     "</a>" +
-                                                    "<a class='motion-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect'>" +
+                                                    "<a class='motion-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect tip tip-above'>" +
                                                     "<i class='action fas fa-bell'></i>" +
                                                     "</a>" +
-                                                    "<a class='more-info-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect' title='More info'>" +
+                                                    "<a class='more-info-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect tip tip-above' data-tip='More info' aria-label='More info'>" +
                                                     "<i class='action fas fa-ellipsis-h'></i>" + 
                                                     "</a><video controls></video>"                                                    
                                             });
@@ -267,8 +267,8 @@
             {
                 var button = card.find(".motion-button");
                 if(enabled === undefined) { button.hide(); return; }
-                button.show().toggleClass("off", !enabled)
-                      .attr("title", enabled ? "Motion detection on: click to turn off" : "Motion detection off: click to turn on");
+                setTip(button.show().toggleClass("off", !enabled),
+                       enabled ? "Motion detection on: click to turn off" : "Motion detection off: click to turn on");
                 button.find(".action").toggleClass("fa-bell", enabled).toggleClass("fa-bell-slash", !enabled);
             },
             enumerable: false
@@ -626,7 +626,7 @@
                     clearTimeout(limit);
                     capture.stop();
                     card.removeData("recording");
-                    button.removeClass("live").attr("title", "Record live view");
+                    setTip(button.removeClass("live"), "Record live view");
                     button.find(".action").removeClass("fa-stop").addClass("fa-circle");
 
                     if(!chunks.length) { self.showError({message: "Nothing was recorded"}); return; }
@@ -643,7 +643,7 @@
 
                 recorder.start(1000);  // a chunk a second, so stopping has little left to wait for
                 card.data("recording", recording);
-                button.addClass("live").attr("title", "Stop recording");
+                setTip(button.addClass("live"), "Stop recording");
                 button.find(".action").removeClass("fa-circle").addClass("fa-stop");
             },
             enumerable: false
@@ -725,7 +725,7 @@
                 var button = card.find(".live-view-button");
                 
                 button.attr("disabled", false);
-                button.removeClass("live").attr("title", "Start live view");
+                setTip(button.removeClass("live"), "Start live view");
                 button.find(".action").removeClass("fa-eye-slash").addClass("fa-eye");
 
                 // a recording in progress is saved with what it has
@@ -751,7 +751,7 @@
                     var button = card.find(".live-view-button");
                     
                     button.attr("disabled", false);
-                    button.addClass("live").attr("title", "Stop live view");
+                    setTip(button.addClass("live"), "Stop live view");
                     button.find(".action").removeClass("fa-eye").addClass("fa-eye-slash");
                     
                     video.show();
