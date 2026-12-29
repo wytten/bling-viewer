@@ -464,7 +464,11 @@
             value: function(data)
             {
                 var card = $("#card" + data.camera_id);
-                
+
+                // close the info panel, if open, so the new snapshot shows
+                card.find(".more-info-button").removeClass("live");
+                card.find(".advanced").hide();
+
                 var image = card.find(".mdl-card__title");
                 image.css("background-image", "none");
                 
