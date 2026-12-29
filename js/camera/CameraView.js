@@ -141,7 +141,7 @@
 
                 if(data.ac_power)
                 {
-                    icons += "<i class='fas fa-plug' title='Plugged'></i>";
+                    icons += "<i class='fas fa-plug tip' tabindex='0' aria-label='Plugged in' data-tip='Plugged in'></i>";
                 }
                 else
                 {
