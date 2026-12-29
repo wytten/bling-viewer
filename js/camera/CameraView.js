@@ -24,7 +24,7 @@
                 
                 var loading = "<div class='mdl-spinner mdl-spinner--single-color mdl-js-spinner is-active'></div>";
                 
-                var title = $("<div/>", {class: "mdl-card__title mdl-card--expand", html: loading + "<h2 class='mdl-card__title-text'>" + escapeHtml(data.name) + "</h2>"});
+                var title = $("<div/>", {class: "mdl-card__title mdl-card--expand", html: loading + "<h2 class='mdl-card__title-text'>" + escapeHtml(data.name) + "</h2><span class='temperature'></span>"});
                 var text = $("<div/>", {class: "mdl-card__supporting-text", html: "<div class='description'></div><div class='icons'></div>"});
                 var actions = $("<div/>", {class: "mdl-card__actions mdl-card--border", 
                                             html: "<a class='thumbnail-button mdl-button mdl-button--colored mdl-js-button mdl-js-ripple-effect tip tip-above' data-tip='Take a new snapshot' aria-label='Take a new snapshot'>" +
@@ -133,11 +133,11 @@
         updateContent : {
             value: function(card, data)
             {
-                // Beside the battery: it is the camera's reading, not the update's.
-                var temperature = g_user.temp_units == "c"
+                // On the picture, beside the camera's name: the camera's reading, not the update's.
+                card.find(".mdl-card__title .temperature").text(g_user.temp_units == "c"
                     ? round((5/9) * (data.temperature - 32), 1) + "ºC"
-                    : data.temperature + "ºF";
-                var icons = "<span class='temperature'>" + escapeHtml(String(temperature)) + "</span> ";
+                    : data.temperature + "ºF");
+                var icons = "";
 
                 if(data.ac_power)
                 {

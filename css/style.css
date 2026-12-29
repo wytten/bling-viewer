@@ -326,6 +326,17 @@
   text-shadow: 2px 2px #000;
 }
 
+/* The camera's temperature, after its name and a little smaller */
+.demo-card-square > .mdl-card__title .temperature
+{
+  align-self: flex-end;
+  margin-left: 10px;
+  font-size: 20px;
+  font-weight: 300;
+  line-height: normal;
+  white-space: nowrap;
+}
+
 /* The auto-refresh asking Blink for the camera's status. */
 .demo-card-square.checking > .mdl-card__title::before
 {
