@@ -164,7 +164,7 @@
                     
                 var description = temperature + " - Updated ";
 
-                description += moment(data.updated_at).fromNow();
+                description += moment(data.updated_at).format("YYYY-MM-DD HH:mm");
                
                 card.find(".description").text(description);
                 card.find(".icons").html(icons);
