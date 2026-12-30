@@ -12,7 +12,8 @@
                                         // "delete": select clips on Activity and delete them;
                                         // "toggles": on the cameras, arm Home and switch Front door's motion off
     var mode = params.get("mode");      // "login": no saved session; check the login form
-    var proxy = params.get("proxy");    // "public": bling-proxy.py run with BLING_PUBLIC=1
+    var proxy = params.get("proxy");    // "public": bling-proxy.py run with BLING_PUBLIC=1;
+                                        // "shared": with BLING_ACCOUNT; "unshared": that, signed in to no Blink account yet
     var lastUser = params.get("lastuser");  // the email this browser last signed in with
     var refresh = params.get("refresh");    // the saved access token has expired, and refreshing it: "flaky": fails
                                             // twice, then works; "rejected": is refused
@@ -159,7 +160,11 @@
             return {access_token: "new-token", refresh_token: "new-refresh", expires_in: 3600,
                     hardware_id: "00000000-0000-0000-0000-000000000000", tier: "u000", account_id: 1};
         }],
-        ["GET", /^auth\/last-login$/, proxy == "public" ? {public: true} : {email: "test@example.com"}],
+        ["GET", /^auth\/last-login$/, proxy == "public" ? {public: true}
+            : /shared/.test(proxy) ? {shared: true} : {email: "test@example.com"}],
+        ["POST", /^auth\/account$/, proxy == "unshared" ? {status: 404, body: {message: "Sign in to Blink to share it"}}
+            : {access_token: "shared-token", refresh_token: null, expires_in: 3600, email: "test@example.com",
+               hardware_id: "00000000-0000-0000-0000-000000000000", tier: "u000", account_id: 1}],
         // A snapshot of Front door: done at once, but Blink sends the old image twice more.
         ["POST", /\/network\/1\/camera\/10\/thumbnail$/, {id: 960, network_id: 1}],
         [/\/network\/1\/command\/960$/, function() { thumbs[10] = "1700000900"; return {complete: true, commands: [{id: 960, network_id: 1, camera_id: 10}]}; }],
@@ -276,8 +281,10 @@
     {
         if(mode == "login")
         {
-            // Done when the email is filled in, or (public, nothing saved here) remember is relabelled.
-            waitFor(function() { return $("#userInput").val() || /browser/.test($("#login .remember").closest("label").text()); },
+            // Done when the email is filled in, or (public, nothing saved here) remember is relabelled,
+            // or (shared) the proxy has said it has no account yet.
+            waitFor(function() { return $("#userInput").val() || /browser/.test($("#login .remember").closest("label").text())
+                                        || report.requests.indexOf("POST auth/account") >= 0; },
                     function() { setTimeout(finish, 300); }, 60);
             return;
         }

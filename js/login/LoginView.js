@@ -41,8 +41,7 @@
 
                     componentHandler.upgradeAllRegistered();
                     
-                    self.presenter.checkToken();
-                    self.presenter.prefillLogin();
+                    self.presenter.start();
                 });
             },
             enumerable: false
@@ -56,7 +55,8 @@
                 
                 $(".avatar-dropdown > span").text(data.email);
                 $("#login")[0].close();
-                $("#signout").show();
+                // A shared account is everyone's: signing out here would only sign in again.
+                if(!this.presenter.shared) $("#signout").show();
                 
                 var dashboard = $("<a/>", {id: "dashboard", class: "link selected", href: "#", title: "Cameras", html: "<i class='fas fa-home'></i>"});
                 dashboard.appendTo($(".drawer .navigation"));

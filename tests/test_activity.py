@@ -277,6 +277,23 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(r["userValue"], "me@example.com")
         self.assertFalse(r["rememberHidden"])
 
+    def test_shared_account_signs_in_without_a_form(self):
+        # The session this browser had before is not used: the proxy's account is.
+        r = self.run_activity("clips", extra="&proxy=shared")
+        self.assertEqual(r["errors"], [])
+        self.assertFalse(r["loginOpen"])
+        self.assertFalse(r["signoutShown"], "Sign out offered for everyone's account")
+        self.assertEqual(r["items"], 3)
+        self.assertIn("POST auth/account", r["requests"])
+        self.assertNotIn("POST auth/refresh", r["requests"])
+        self.assertEqual(r["toasts"], [])
+
+    def test_shared_account_not_signed_in_yet_shows_the_form(self):
+        r = self.run_activity("clips", mode="login", extra="&proxy=unshared")
+        self.assertEqual(r["errors"], [])
+        self.assertTrue(r["loginOpen"])
+        self.assertEqual(r["toasts"], [])
+
     def test_sign_out_drops_the_session_but_keeps_the_device(self):
         r = self.run_activity("clips", action="signout")
         self.assertEqual(r["errors"], [])

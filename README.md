@@ -78,6 +78,17 @@ the proxy's `/auth/`. Only that browser can then skip the PIN; every other one g
 sign-in with its PIN. Either way the page also remembers the last email itself, in the browser's
 `localStorage`.
 
+#### Shared account
+Behind a login of its own (e.g. Apache's Google sign-in for a list of people), the proxy can sign
+everyone in to one Blink account, so they need no Blink login: run it with
+`BLING_ACCOUNT=<file>`. The first sign-in (email, password, PIN) is kept in that file
+(owner-only), and from then on every page gets the account's tokens from the proxy, which renews
+them; the refresh token never leaves the proxy, and the page offers no **Sign out**. If Blink
+ever rejects the saved sign-in, the file goes and the next sign-in replaces it. The proxy gives
+out the tokens only to requests that carry `X-Remote-User`, which the login in front must set
+(replacing any the browser sent), so never run it this way where people can reach it without
+that login.
+
 The drawer shows the short git commit the viewer is running from (`GET /version`). A copy deployed
 without `.git` can provide it in a `VERSION` file.
 

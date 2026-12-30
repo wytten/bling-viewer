@@ -46,6 +46,14 @@
             },
             enumerable: false
         },
+		// The proxy's shared account (BLING_ACCOUNT): its tokens, without a refresh token.
+		account : {
+            value: function(listener)
+            {
+				this.authPost("auth/account", {}, listener);
+            },
+            enumerable: false
+        },
 		refresh : {
             value: function(refresh_token, hardware_id, listener)
             {
@@ -54,9 +62,11 @@
             enumerable: false
         },
         getLastLogin : {
-            value: function(onSuccess)
+            value: function(onDone)
             {
-				$.ajax({type: "GET", url: "auth/last-login", dataType: 'json', success: onSuccess});  // optional; ignore errors
+				// optional: on any error, carry on as if the proxy knew nothing
+				$.ajax({type: "GET", url: "auth/last-login", dataType: 'json', success: onDone,
+					error: function() { onDone({}); }});
             },
             enumerable: false
         },

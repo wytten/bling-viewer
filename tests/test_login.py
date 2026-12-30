@@ -182,7 +182,7 @@ class LoginTest(unittest.TestCase):
 
         self.saved = {k: getattr(bp, k) for k in
                       ("OAUTH_BASE", "OAUTH_AUTHORIZE", "OAUTH_SIGNIN", "OAUTH_2FA_VERIFY",
-                       "OAUTH_TOKEN", "TIER_INFO", "REMEMBER_DIR", "PUBLIC")}
+                       "OAUTH_TOKEN", "TIER_INFO", "REMEMBER_DIR", "PUBLIC", "ACCOUNT_FILE")}
         bp.OAUTH_BASE = base
         bp.OAUTH_AUTHORIZE = base + "/oauth/v2/authorize"
         bp.OAUTH_SIGNIN = base + "/oauth/v2/signin"
@@ -456,6 +456,63 @@ class LoginTest(unittest.TestCase):
         bp.PUBLIC = True
         _, asked = self.login()
         self.assertTrue(asked)
+
+    READER = {"X-Remote-User": "reader@example.com"}  # what Apache's sign-in adds
+
+    def share(self):
+        bp.ACCOUNT_FILE = os.path.join(self.config, "account.json")
+        return bp.ACCOUNT_FILE
+
+    def test_shared_account_signs_everyone_in(self):
+        path = self.share()
+        self.assertEqual(self.get("/auth/last-login"), {"shared": True})
+        self.assertEqual(self.post("/auth/account", {}, self.READER)[0], 404)
+        tokens, asked = self.login()
+        self.assertTrue(asked)
+        self.assertIsNone(tokens["refresh_token"], "the page got the refresh token")
+        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
+        status, r = self.post("/auth/account", {}, self.READER)
+        self.assertEqual(status, 200, r)
+        self.assertEqual((r["access_token"], r["email"], r["account_id"]), (tokens["access_token"], EMAIL, 42))
+        self.assertIsNone(r["refresh_token"])
+        self.assertGreater(r["expires_in"], 3500)
+        self.assertEqual(self.blink.pins_asked, 1)
+
+    def test_shared_account_needs_the_login_in_front(self):
+        self.share()
+        self.login()
+        self.assertEqual(self.post("/auth/account", {})[0], 403)
+        bp.ACCOUNT_FILE = None
+        self.assertEqual(self.post("/auth/account", {}, self.READER)[0], 403)
+
+    def test_shared_account_is_renewed_and_kept(self):
+        path = self.share()
+        first, _ = self.login()
+        with open(path) as f:
+            saved = json.load(f)
+        saved["expires_at"] = 0
+        with open(path, "w") as f:
+            json.dump(saved, f)
+        status, r = self.post("/auth/account", {}, self.READER)
+        self.assertEqual(status, 200, r)
+        self.assertNotEqual(r["access_token"], first["access_token"])
+        with open(path) as f:
+            renewed = json.load(f)
+        self.assertNotEqual(renewed["refresh_token"], saved["refresh_token"], "rotated token not kept")
+        self.assertEqual(renewed["hardware_id"], saved["hardware_id"])
+
+    def test_shared_account_rejected_by_blink_is_dropped(self):
+        path = self.share()
+        self.login()
+        with open(path) as f:
+            saved = json.load(f)
+        for blink, page, kept in ((503, 502, True), (401, 401, False)):
+            self.blink.token_status = blink
+            with open(path, "w") as f:
+                json.dump(dict(saved, expires_at=0), f)
+            self.assertEqual(self.post("/auth/account", {}, self.READER)[0], page)
+            self.assertEqual(os.path.exists(path), kept, blink)
+        self.assertEqual(self.post("/auth/account", {}, self.READER)[0], 404)
 
     def test_expired_or_unknown_session(self):
         status, r = self.post("/auth/verify", {"session": "nope", "pin": PIN})

@@ -17,7 +17,16 @@ same email can skip the 2FA pin. With BLING_PUBLIC=1 they go back to the browser
 in an HttpOnly cookie sent only to /auth/, so only that browser skips the pin.
   POST /auth/refresh  {refresh_token, hardware_id}    -> tokens
   GET  /auth/last-login                               -> {email} of the last sign-in, or {}
-                                                         ({public: true} with BLING_PUBLIC=1)
+                                                         ({public: true} with BLING_PUBLIC=1,
+                                                          {shared: true} with BLING_ACCOUNT)
+  POST /auth/account  {}                              -> tokens of the shared account
+
+Shared account (BLING_ACCOUNT=<file>): the proxy keeps one Blink sign-in in that file and
+every visitor uses it, so they need no Blink login of their own. The first sign-in (or the
+next, once Blink rejects the saved one) becomes the shared account; the page then gets its
+tokens from /auth/account, without the refresh token, which never leaves the proxy. Only for
+a proxy behind a login of its own: /auth/account answers only requests that carry
+X-Remote-User, which that login (e.g. Apache's) must set, replacing any the browser sent.
 
 GET /version returns the short git commit id the viewer is running from (from a VERSION
 file if there is one, e.g. in a copy deployed without .git), shown in the drawer.
@@ -132,6 +141,9 @@ sign_ins = []      # (time, client) of the recent ones, oldest first
 sign_ins_lock = threading.Lock()
 pending = {}       # session id -> OAuthLogin awaiting 2FA
 pending_lock = threading.Lock()
+ACCOUNT_FILE = os.environ.get("BLING_ACCOUNT")  # the shared account, if there is one
+account_lock = threading.Lock()  # one refresh at a time: Blink may rotate the refresh token
+ACCOUNT_RENEW = 300  # seconds before expiry that the shared access token is renewed
 
 
 class ApiError(Exception):
@@ -252,8 +264,9 @@ class Browser:
     """The browser making an /auth/ request: the device it remembers (public proxy only) and
     the DEVICE_COOKIE to send back, if any ("" clears it)."""
 
-    def __init__(self, cookie_header=None, path="/auth/"):
+    def __init__(self, cookie_header=None, path="/auth/", user=None):
         self.path = path
+        self.user = user  # who the login in front of the proxy says this is (X-Remote-User)
         self.set_device = None
         self.device = None
         for part in (cookie_header or "").split(";"):
@@ -485,6 +498,8 @@ def save_last_login(email):
 
 
 def auth_last_login(req=None):
+    if ACCOUNT_FILE:
+        return {"shared": True}
     if PUBLIC:
         return {"public": True}
     email = None
@@ -525,7 +540,7 @@ def auth_login(req, browser=None):
         tokens = login.start(req["password"], browser)
     if tokens:
         save_last_login(email)
-        return tokens
+        return share(tokens, email)
     sid = secrets.token_urlsafe(16)
     with pending_lock:
         now = time.time()
@@ -546,7 +561,7 @@ def auth_verify(req, browser=None):
     save_last_login(login.email)
     with pending_lock:
         pending.pop(req.get("session"), None)
-    return tokens
+    return share(tokens, login.email)
 
 
 def auth_refresh(req):
@@ -558,9 +573,71 @@ def auth_refresh(req):
         "hardware_id": req["hardware_id"]})
 
 
+def load_account():
+    try:
+        with open(ACCOUNT_FILE) as f:
+            account = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return account if isinstance(account, dict) and account.get("refresh_token") else None
+
+
+def save_account(tokens, email):
+    """Keep tokens as the shared account (owner-only file, replaced whole); return it."""
+    account = dict(tokens, email=email, expires_at=time.time() + tokens["expires_in"])
+    account.pop("expires_in")
+    old = os.umask(0o077)
+    try:
+        with open(ACCOUNT_FILE + ".new", "w") as f:
+            json.dump(account, f)
+        os.replace(ACCOUNT_FILE + ".new", ACCOUNT_FILE)
+    finally:
+        os.umask(old)
+    return account
+
+
+def account_tokens(account):
+    """The shared account as the page gets it: no refresh token."""
+    tokens = {k: account[k] for k in ("access_token", "hardware_id", "tier", "account_id", "email")}
+    return dict(tokens, refresh_token=None, expires_in=int(account["expires_at"] - time.time()))
+
+
+def share(tokens, email):
+    """A sign-in's tokens for the page; with a shared account, it becomes that account."""
+    if not ACCOUNT_FILE:
+        return tokens
+    with account_lock:
+        return account_tokens(save_account(tokens, email))
+
+
+def renew_account(account):
+    try:
+        tokens = auth_refresh(account)
+    except ApiError as e:
+        if e.status == 401:
+            os.remove(ACCOUNT_FILE)  # Blink won't take it: the next sign-in replaces it
+        raise
+    tokens["refresh_token"] = tokens["refresh_token"] or account["refresh_token"]
+    return save_account(tokens, account.get("email"))
+
+
+def auth_account(req, browser):
+    """A current access token for the shared account, renewed here when it is near expiry."""
+    if not ACCOUNT_FILE or not browser.user:
+        raise ApiError("No shared account here", 403)
+    with account_lock:
+        account = load_account()
+        if not account:
+            raise ApiError("Sign in to Blink to share it", 404)
+        if account.get("expires_at", 0) - time.time() < ACCOUNT_RENEW:
+            account = renew_account(account)
+        return account_tokens(account)
+
+
 AUTH_ROUTES = {"/auth/login": auth_login, "/auth/verify": auth_verify,
-               "/auth/refresh": auth_refresh}
-BROWSER_ROUTES = {auth_login, auth_verify}  # these also get the request's Browser
+               "/auth/refresh": auth_refresh, "/auth/account": auth_account}
+SIGN_IN_ROUTES = {auth_login, auth_verify}  # these count towards MAX_SIGN_INS
+BROWSER_ROUTES = SIGN_IN_ROUTES | {auth_account}  # these also get the request's Browser
 
 
 # --- Live view: Blink "immis" stream -> ffmpeg -> HLS (mirrors blinkpy livestream.py) ---
@@ -932,12 +1009,13 @@ class Handler(SimpleHTTPRequestHandler):
     do_DELETE = do_PATCH = do_PUT
 
     def json_route(self, fn):
-        browser = Browser(self.headers.get("Cookie"), self.prefix() + "/auth/")
+        browser = Browser(self.headers.get("Cookie"), self.prefix() + "/auth/",
+                          self.headers.get("X-Remote-User"))
         try:
             req = json.loads(self.body(MAX_JSON) or b"{}")
             if not isinstance(req, dict):
                 raise ValueError
-            if fn in BROWSER_ROUTES:
+            if fn in SIGN_IN_ROUTES:
                 count_sign_in(self.client())
             status, result = 200, fn(req, browser) if fn in BROWSER_ROUTES else fn(req)
         except ValueError:

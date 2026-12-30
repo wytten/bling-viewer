@@ -61,7 +61,8 @@
             },
             enumerable: false
         },
-        prefillLogin : {
+        // Start-up: ask the proxy how it signs in, then resume this browser's session.
+        start : {
             value: function()
             {
                 var self = this;
@@ -69,12 +70,26 @@
                 if(user) this.loginView.prefillUser(user);
                 // The proxy also remembers it (for incognito windows, which lose localStorage),
                 // except when it is public, where it keeps no email and remembers the device
-                // in this browser instead of on the server.
+                // in this browser instead of on the server. With a shared account it signs
+                // everyone in itself.
                 this.interactor.getLastLogin(function(data)
                 {
+                    if(data && data.shared) return self.useAccount();
                     if(data && data.public) self.loginView.rememberInBrowser();
                     else if(data && data.email && !user) self.loginView.prefillUser(data.email);
+                    self.checkToken();
                 });
+            },
+            enumerable: false
+        },
+        // The proxy's shared account: its tokens come from the proxy, now and at each
+        // renewal, and the login form only shows until someone signs in to Blink there.
+        useAccount : {
+            value: function()
+            {
+                var self = this;
+                this.shared = true;
+                this.refresh(function() { self.getUser(); });
             },
             enumerable: false
         },
@@ -117,15 +132,15 @@
                 var self = this;
                 tries = tries || 0;
                 var stored = this.interactor.getToken();
-                if(!stored || !stored.refresh_token)
+                if(!this.shared && (!stored || !stored.refresh_token))
                 {
                     return;
                 }
 
-                this.interactor.refresh(stored.refresh_token, stored.hardware_id, new blink.listeners.BaseDecisionListener(
+                var listener = new blink.listeners.BaseDecisionListener(
                     function(data)
                     {
-                        self.onTokens(data, stored.user);
+                        self.onTokens(data, data.email || stored.user);
                         if(onDone) onDone();
                     },
                     function(data)
@@ -141,13 +156,15 @@
                         // Refresh token rejected: keep hardware_id (avoids a new 2FA device) but drop the session.
                         if(rejected)
                         {
-                            self.interactor.setToken({hardware_id: stored.hardware_id});
+                            self.interactor.setToken(stored && stored.hardware_id ? {hardware_id: stored.hardware_id} : null);
                         }
                         if(!rejected || !onDone)
                         {
                             document.querySelector('#toast').MaterialSnackbar.showSnackbar({message: rejected ? "Session expired, reload to sign in again" : "Can't reach Blink to renew the session, reload to try again", timeout: 10000});
                         }
-                    }));
+                    });
+                if(this.shared) this.interactor.account(listener);
+                else this.interactor.refresh(stored.refresh_token, stored.hardware_id, listener);
             },
             enumerable: false
         },
