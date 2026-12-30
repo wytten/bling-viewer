@@ -54,6 +54,7 @@
         nomedia: {cloud: {message: "unexpected"}},
         error500: {cloud: null},
         local: {cloud: noCloud, local: "clips"},          // local storage only (the real-world case)
+        labelled: {cloud: noCloud, local: "clips", labels: ["Deer", "Human"]},  // Front door, Laundry
         localbusy: {cloud: noCloud, local: "busy"},       // module busy: manifest not ready on first fetch
         localempty: {cloud: noCloud, local: "empty"},
         localfail: {cloud: noCloud, local: "fail"},       // manifest command fails
@@ -94,7 +95,18 @@
     var minutesAgo = function(n) { return new Date(Date.now() - n * 60000).toISOString(); };
     var LS = "/api/v1/accounts/1/networks/1/sync_modules/5/local_storage";
 
+    var localTimes = [minutesAgo(30), minutesAgo(10)];
+
     var routes = [
+        ["GET", /^labels$/, function()
+        {
+            var labels = {};
+            $.each(fixture.labels || [], function(i, label)
+            {
+                labels["1/" + ["Frontdoor", "Laundry"][i] + "/" + localTimes[i]] = {label: label, score: 0.98, what: label.toLowerCase()};
+            });
+            return labels;
+        }],
         [/\/user$/, {email: "test@example.com", temp_units: "f"}],
         [/\/api\/v1\/camera\/usage$/, {networks: fixture.networks || [{network_id: 1, name: "Home",
             cameras: [{id: 10, name: "Front door"}, {id: 11, name: "Laundry"}]}]}],
@@ -134,8 +146,8 @@
             if(fixture.local == "busy" && count("manifest") == 1) return {};
             if(fixture.local == "empty") return {manifest_id: 77, clips: []};
             return {manifest_id: 77, clips: [
-                {id: "5001", camera_name: "Frontdoor", created_at: minutesAgo(30), size: "1048576"},
-                {id: "5002", camera_name: "Laundry", created_at: minutesAgo(10), size: "2097152"}]};
+                {id: "5001", camera_name: "Frontdoor", created_at: localTimes[0], size: "1048576"},
+                {id: "5002", camera_name: "Laundry", created_at: localTimes[1], size: "2097152"}]};
         }],
         ["POST", new RegExp(LS + "/manifest/77/clip/request/(\\d+)$"), {id: 901, network_id: 1}],
         ["GET", new RegExp(LS + "/manifest/77/clip/request/(\\d+)$"), function()
@@ -520,6 +532,27 @@
                 {
                     report.firstNetwork = $("ul.activity li").eq(0).attr("data-network");
                     $("ul.activity li").eq(0).find(".pick").click();
+                    $(".clipTools .deleteClips").click();
+                    waitFor(function() { return !$(".clipTools .deleteClips").hasClass("busy"); }, function() { setTimeout(finish, 300); });
+                    return;
+                }
+                if(action == "kinds")
+                {
+                    // Tick each kind's checkbox in turn, then all of them; what's picked and how the boxes look.
+                    var state = function()
+                    {
+                        return {picked: $("ul.activity li").filter(function() { return $(this).find(".pick").prop("checked"); })
+                                    .map(function() { return $(this).attr("title").split(" – ")[0]; }).get(),
+                                ticked: $(".clipKinds input:checked").map(function() { return this.value; }).get(),
+                                all: $(".clipTools .selectAll").prop("checked"), some: $(".clipTools .selectAll").prop("indeterminate")};
+                    };
+                    report.kindBoxes = $(".clipKinds input").map(function() { return this.value + (this.disabled ? " off" : ""); }).get();
+                    $(".clipKinds input[value=Deer]").click();
+                    report.deer = state();
+                    $(".clipKinds input[value=Human]").click();
+                    report.both = state();
+                    $(".clipKinds input[value=Deer]").click();
+                    report.human = state();
                     $(".clipTools .deleteClips").click();
                     waitFor(function() { return !$(".clipTools .deleteClips").hasClass("busy"); }, function() { setTimeout(finish, 300); });
                     return;

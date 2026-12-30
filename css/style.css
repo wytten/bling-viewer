@@ -200,6 +200,33 @@
       cursor: pointer;
   }
 
+  /* Human, Deer, Squirrel, Other: under All, two by two */
+  .content .clipKinds
+  {
+      flex: none;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 0 6px 8px;
+      background-color: #222;
+      color: #fff;
+      font-size: 13px;
+  }
+
+  .content .clipKinds label
+  {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+  }
+
+  .content .clipKinds label.none
+  {
+      color: #777;
+      cursor: default;
+  }
+
   .content .clipTools .deleteClips
   {
       background: none;

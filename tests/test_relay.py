@@ -224,6 +224,19 @@ class RelayTest(unittest.TestCase):
         self.assertEqual((status, body), (200, b"abc1234"))
         self.assertEqual(headers["Cache-Control"], "no-store")
 
+    def test_labels(self):
+        self.assertEqual(self.get("/labels")[::2], (200, b"{}"))
+        path = os.path.join(tempfile.mkdtemp(prefix="bling-labels-test-"), "labels.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(path))
+        self.addCleanup(setattr, bp, "LABELS_FILE", None)
+        bp.LABELS_FILE = path
+        for text, labels in (("{", {}), ("[]", {}), ('{"1/Door/t": {"label": "Deer"}}', {"1/Door/t": {"label": "Deer"}})):
+            with open(path, "w") as f:
+                f.write(text)
+            status, headers, body = self.get("/labels")
+            self.assertEqual((status, json.loads(body)), (200, labels))
+            self.assertEqual(headers["Cache-Control"], "no-store")
+
     def test_viewer_files_are_revalidated(self):
         status, headers, _ = self.get("/index.html")
         self.assertEqual(status, 200)

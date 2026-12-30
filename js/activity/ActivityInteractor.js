@@ -196,6 +196,21 @@
             },
             enumerable: false
         },
+        // What each Sync Module clip shows, from the proxy (its /labels); none if it can't say.
+        getLabels : {
+            value: function(onLabels)
+            {
+				$.ajax
+				({
+					type: "GET",
+					url: "labels",
+					dataType: 'json',
+					success: function (labels) { onLabels(labels || {}); },
+					error: function () { onLabels({}); }
+				});
+            },
+            enumerable: false
+        },
         // Ask the Sync Module to list its clips, wait, then fetch the list (retrying while it's busy).
         getLocalManifest : {
             value: function(network, sync, onSuccess, onError)

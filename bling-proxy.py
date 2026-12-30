@@ -31,6 +31,10 @@ X-Remote-User, which that login (e.g. Apache's) must set, replacing any the brow
 GET /version returns the short git commit id the viewer is running from (from a VERSION
 file if there is one, e.g. in a copy deployed without .git), shown in the drawer.
 
+GET /labels returns what each Sync Module clip shows, from the JSON file named by BLING_LABELS
+(written by something else; {} without one): {"<network>/<camera>/<created_at>": {label, score,
+what}}, camera and created_at as in the module's clip list, label Human, Deer, Squirrel or Other.
+
 "tokens" is {access_token, refresh_token, expires_in, hardware_id, tier, account_id}.
 
 Live view: Blink streams over its own "immis" protocol, which browsers can't play.
@@ -142,6 +146,7 @@ sign_ins_lock = threading.Lock()
 pending = {}       # session id -> OAuthLogin awaiting 2FA
 pending_lock = threading.Lock()
 ACCOUNT_FILE = os.environ.get("BLING_ACCOUNT")  # the shared account, if there is one
+LABELS_FILE = os.environ.get("BLING_LABELS")  # what each clip shows, if something labels them
 account_lock = threading.Lock()  # one refresh at a time: Blink may rotate the refresh token
 ACCOUNT_RENEW = 300  # seconds before expiry that the shared access token is renewed
 
@@ -596,6 +601,16 @@ def save_account(tokens, email):
     return account
 
 
+def clip_labels(req=None):
+    """What each clip shows (LABELS_FILE); {} if there is no such file, or not a usable one."""
+    try:
+        with open(LABELS_FILE) as f:
+            labels = json.load(f)
+    except (OSError, TypeError, ValueError):
+        return {}
+    return labels if isinstance(labels, dict) else {}
+
+
 def account_tokens(account):
     """The shared account as the page gets it: no refresh token."""
     tokens = {k: account[k] for k in ("access_token", "hardware_id", "tier", "account_id", "email")}
@@ -940,6 +955,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.relay()
         elif self.path == "/auth/last-login":
             self.json_route(auth_last_login)
+        elif self.path == "/labels":
+            self.json_route(clip_labels)
         elif self.path == "/version":
             self.version()
         elif self.path.startswith("/live/"):

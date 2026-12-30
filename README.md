@@ -89,6 +89,11 @@ out the tokens only to requests that carry `X-Remote-User`, which the login in f
 (replacing any the browser sent), so never run it this way where people can reach it without
 that login.
 
+Activity can tell what Sync Module clips show, with checkboxes that select every **Human**, **Deer**,
+**Squirrel** or **Other** clip, if something labels them: run the proxy with `BLING_LABELS=<file>`,
+JSON of `{"<network id>/<camera>/<created_at>": {"label": "Deer", "score": 0.98, "what": "white-tailed
+deer"}}`, the camera and time as in the module's clip list. The proxy serves it as `GET /labels`.
+
 The drawer shows the short git commit the viewer is running from (`GET /version`). A copy deployed
 without `.git` can provide it in a `VERSION` file.
 

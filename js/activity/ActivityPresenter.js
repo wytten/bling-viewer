@@ -96,7 +96,8 @@
             enumerable: false
         },
         // Clips on Sync Module local storage (USB). Calls onClips(list) per module, then onDone().
-        // Each clip: {created_at, name, local: true, play(onUrl, onError)}.
+        // Each clip: {created_at, name, local: true, shows, play(onUrl, onError)}; shows: the
+        // proxy's label for it ({label, score, what}), if it has one.
         getLocalClips : {
             value: function(onClips, onDone)
             {
@@ -120,6 +121,8 @@
                     {
                         self.interactor.getLocalManifest(m.network_id, m.id, function(manifest)
                         {
+                          self.interactor.getLabels(function(labels)
+                          {
                             onClips($.map(manifest.clips, function(c)
                             {
                                 // Fetch once (the module uploads the clip each time it's requested);
@@ -130,6 +133,7 @@
                                     name: names[c.camera_name] || c.camera_name,
                                     network_id: m.network_id,
                                     local: true,
+                                    shows: labels[m.network_id + "/" + c.camera_name + "/" + c.created_at],
                                     remove: function(onDone, onError)
                                     {
                                         self.interactor.deleteLocalClip(m.network_id, m.id, manifest.manifest_id, c.id, onDone, onError);
@@ -155,6 +159,7 @@
                                 };
                             }));
                             finished();
+                          });
                         },
                         function(error)
                         {

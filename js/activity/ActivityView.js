@@ -2,6 +2,7 @@
 {
     var self;
     var timeline;
+    var KINDS = ["Human", "Deer", "Squirrel", "Other"];  // what a clip can show (the proxy's /labels)
 
     function ActivityView(presenter)
     {
@@ -50,6 +51,10 @@
                                     "<label title='Select every clip shown'><input type='checkbox' class='selectAll'/>All</label>" +
                                     "<button class='deleteClips' type='button' disabled title='Delete the selected clips'>" +
                                     "<i class='fas fa-trash-alt'></i> <span>Delete</span></button></div>" +
+                                    "<div class='clipKinds'>" + $.map(KINDS, function(kind)
+                                    {
+                                        return "<label title='Select every " + kind + " clip shown'><input type='checkbox' class='selectKind' value='" + kind + "'/>" + kind + "</label>";
+                                    }).join("") + "</div>" +
                                     "<div class='tableContainer'><ul class='activity display' width='100%'></ul></div></div>" +
                                     "<div class='videoContainer'></div></div></div>");
                 
@@ -130,6 +135,11 @@
                     $("ul.activity li").not(".filtered").find(".pick").prop("checked", this.checked);
                     self.updateTools();
                 });
+                $(".clipKinds .selectKind").change(function()
+                {
+                    self.ofKind(this.value).find(".pick").prop("checked", this.checked);
+                    self.updateTools();
+                });
                 $(".clipTools .deleteClips").click(function() { self.deletePicked(); });
 
                 self.loadVideos(null, function(m) { cloudMore = m; sourceDone(); });
@@ -157,13 +167,38 @@
             },
             enumerable: false
         },
+        // The clips shown that are labelled as this kind.
+        ofKind : {
+            value: function(kind)
+            {
+                return $("ul.activity li").not(".filtered").filter(function()
+                {
+                    var shows = $(this).data("clip").shows;
+                    return shows && shows.label == kind;
+                });
+            },
+            enumerable: false
+        },
+        // A select-all checkbox to match its clips: ticked if all are picked, a dash if some are.
+        matchBox : {
+            value: function(box, n, of)
+            {
+                box.prop("checked", n > 0 && n == of).prop("indeterminate", n > 0 && n < of);
+            },
+            enumerable: false
+        },
         updateTools : {
             value: function()
             {
                 var shown = $("ul.activity li").not(".filtered").length;
                 var n = self.picked().length;
-                var all = $(".clipTools .selectAll");
-                all.prop("checked", n > 0 && n == shown).prop("indeterminate", n > 0 && n < shown);
+                self.matchBox($(".clipTools .selectAll"), n, shown);
+                $(".clipKinds .selectKind").each(function()
+                {
+                    var clips = self.ofKind(this.value);
+                    self.matchBox($(this), clips.find(".pick:checked").length, clips.length);
+                    $(this).prop("disabled", !clips.length).parent().toggleClass("none", !clips.length);
+                });
                 var button = $(".clipTools .deleteClips");
                 if(button.hasClass("busy")) return;
                 button.prop("disabled", n == 0).find("span").text(n ? "Delete (" + n + ")" : "Delete");
@@ -298,6 +333,7 @@
 
                 var label = $("<div/>", {class: "timeVideo", html: time.fromNow() + (clip.name ? "<br>" + $("<span/>").text(clip.name).html() : "")});
                 if(clip.photoCapture) $("<div/>", {class: "kind", text: "Photo Capture"}).appendTo(label);
+                if(clip.shows) $("<div/>", {class: "kind", text: clip.shows.label, title: clip.shows.what || ""}).appendTo(label);
                 var showThumbnail = function(css)
                 {
                     var container = li.find(".thumbnail");

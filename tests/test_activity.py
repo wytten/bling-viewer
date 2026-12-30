@@ -132,6 +132,24 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(r["posts"][0]["raw"], '{"media_list":[1234567890123456789]}')
         self.assertEqual(r["items"], 0)  # the entry without a video isn't listed
 
+    def test_select_by_kind(self):
+        r = self.run_activity("labelled", action="kinds")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["kindBoxes"], ["Human", "Deer", "Squirrel off", "Other off"])
+        self.assertEqual(r["deer"], {"picked": ["Front door"], "ticked": ["Deer"], "all": False, "some": True})
+        self.assertEqual(r["both"], {"picked": ["Laundry", "Front door"], "ticked": ["Human", "Deer"],
+                                     "all": True, "some": False})
+        self.assertEqual(r["human"], {"picked": ["Laundry"], "ticked": ["Human"], "all": False, "some": True})
+        self.assertEqual(len(r["posts"]), 1)  # only the Human clip is deleted
+        self.assertIn("/clip/delete/5002", r["posts"][0]["url"])
+        self.assertEqual(r["kinds"], ["Deer"])
+
+    def test_clips_without_labels(self):
+        r = self.run_activity("local", action="kinds")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["kindBoxes"], ["Human off", "Deer off", "Squirrel off", "Other off"])
+        self.assertEqual((r["items"], r["kinds"], r["posts"]), (2, [], []))
+
     def test_more_pages_use_the_pagination_key(self):
         r = self.run_activity("clips")
         self.assertIn("POST /api/v4/accounts/1/media?start_time=1970-01-01T00%3A00%3A00%2B0000&pagination_key=7713263795521425123",
