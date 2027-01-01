@@ -555,7 +555,12 @@
                     $(".clipKinds input[value=Deer]").click();
                     report.human = state();
                     $(".clipTools .deleteClips").click();
-                    waitFor(function() { return !$(".clipTools .deleteClips").hasClass("busy"); }, function() { setTimeout(finish, 300); });
+                    waitFor(function() { return !$(".clipTools .deleteClips").hasClass("busy"); }, function()
+                    {
+                        $(".clipTools .selectAll").click();  // All unticks the kinds and shows every clip
+                        report.all = state();
+                        setTimeout(finish, 300);
+                    });
                     return;
                 }
                 if(action == "delete")

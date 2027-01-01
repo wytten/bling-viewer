@@ -48,7 +48,7 @@
             {
                 $(".content").html("<div class='activityPage'><ul class='tabs'></ul><div class='activityBody'>" +
                                     "<div class='clipColumn'><div class='clipTools'>" +
-                                    "<label title='Select every clip shown'><input type='checkbox' class='selectAll'/>All</label>" +
+                                    "<label title='Show and select every clip'><input type='checkbox' class='selectAll'/>All</label>" +
                                     "<button class='deleteClips' type='button' disabled title='Delete the selected clips'>" +
                                     "<i class='fas fa-trash-alt'></i> <span>Delete</span></button></div>" +
                                     "<div class='clipKinds'>" + $.map(KINDS, function(kind)
@@ -128,9 +128,16 @@
                     settle();
                 };
 
+                // All means every clip: it unticks the kinds, to show them all again.
                 $(".clipTools .selectAll").change(function()
                 {
-                    $("ul.activity li").not(".filtered").find(".pick").prop("checked", this.checked);
+                    var on = this.checked;  // refilter redraws the box
+                    if(on && self.kinds().length)
+                    {
+                        $(".clipKinds .selectKind").prop("checked", false);
+                        self.refilter();
+                    }
+                    $("ul.activity li").not(".filtered").find(".pick").prop("checked", on);
                     self.updateTools();
                 });
                 $(".clipKinds .selectKind").change(function()
@@ -210,7 +217,7 @@
             {
                 var shown = $("ul.activity li").not(".filtered").length;
                 var n = self.picked().length;
-                self.matchBox($(".clipTools .selectAll"), n, shown);
+                self.matchBox($(".clipTools .selectAll"), self.kinds().length ? 0 : n, shown);  // a kind ticked says what's picked
                 $(".clipKinds .selectKind").each(function()
                 {
                     var none = !this.checked && !self.ofKind(this.value).length;

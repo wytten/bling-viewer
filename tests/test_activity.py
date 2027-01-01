@@ -136,16 +136,19 @@ class ActivityTest(unittest.TestCase):
         r = self.run_activity("labelled", action="kinds")
         self.assertEqual(r["errors"], [])
         self.assertEqual(r["kindBoxes"], ["Human", "Deer", "Squirrel off", "Other off"])
-        # Ticking a kind shows only clips of the kinds ticked, and picks them all.
+        # Ticking a kind shows only clips of the kinds ticked, and picks them all; All stays clear.
         self.assertEqual(r["deer"], {"shown": ["Front door"], "picked": ["Front door"], "ticked": ["Deer"],
-                                     "all": True, "some": False})
+                                     "all": False, "some": False})
         self.assertEqual(r["both"], {"shown": ["Laundry", "Front door"], "picked": ["Laundry", "Front door"],
-                                     "ticked": ["Human", "Deer"], "all": True, "some": False})
+                                     "ticked": ["Human", "Deer"], "all": False, "some": False})
         self.assertEqual(r["human"], {"shown": ["Laundry"], "picked": ["Laundry"], "ticked": ["Human"],
-                                      "all": True, "some": False})
+                                      "all": False, "some": False})
         self.assertEqual(len(r["posts"]), 1)  # only the Human clip is deleted
         self.assertIn("/clip/delete/5002", r["posts"][0]["url"])
         self.assertEqual(r["kinds"], ["Deer"])
+        # Then All: the kinds untick and every clip left is shown and picked.
+        self.assertEqual(r["all"], {"shown": ["Front door"], "picked": ["Front door"], "ticked": [],
+                                    "all": True, "some": False})
 
     def test_clips_without_labels(self):
         r = self.run_activity("local", action="kinds")
