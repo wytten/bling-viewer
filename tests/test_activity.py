@@ -136,10 +136,13 @@ class ActivityTest(unittest.TestCase):
         r = self.run_activity("labelled", action="kinds")
         self.assertEqual(r["errors"], [])
         self.assertEqual(r["kindBoxes"], ["Human", "Deer", "Squirrel off", "Other off"])
-        self.assertEqual(r["deer"], {"picked": ["Front door"], "ticked": ["Deer"], "all": False, "some": True})
-        self.assertEqual(r["both"], {"picked": ["Laundry", "Front door"], "ticked": ["Human", "Deer"],
+        # Ticking a kind shows only clips of the kinds ticked, and picks them all.
+        self.assertEqual(r["deer"], {"shown": ["Front door"], "picked": ["Front door"], "ticked": ["Deer"],
                                      "all": True, "some": False})
-        self.assertEqual(r["human"], {"picked": ["Laundry"], "ticked": ["Human"], "all": False, "some": True})
+        self.assertEqual(r["both"], {"shown": ["Laundry", "Front door"], "picked": ["Laundry", "Front door"],
+                                     "ticked": ["Human", "Deer"], "all": True, "some": False})
+        self.assertEqual(r["human"], {"shown": ["Laundry"], "picked": ["Laundry"], "ticked": ["Human"],
+                                      "all": True, "some": False})
         self.assertEqual(len(r["posts"]), 1)  # only the Human clip is deleted
         self.assertIn("/clip/delete/5002", r["posts"][0]["url"])
         self.assertEqual(r["kinds"], ["Deer"])

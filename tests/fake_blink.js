@@ -538,11 +538,12 @@
                 }
                 if(action == "kinds")
                 {
-                    // Tick each kind's checkbox in turn, then all of them; what's picked and how the boxes look.
+                    // Tick Deer, then Human, then untick Deer; what's shown and picked, and how the boxes look.
                     var state = function()
                     {
-                        return {picked: $("ul.activity li").filter(function() { return $(this).find(".pick").prop("checked"); })
-                                    .map(function() { return $(this).attr("title").split(" – ")[0]; }).get(),
+                        var names = function(lis) { return lis.map(function() { return $(this).attr("title").split(" – ")[0]; }).get(); };
+                        return {shown: names($("ul.activity li").not(".filtered")),
+                                picked: names($("ul.activity li").filter(function() { return $(this).find(".pick").prop("checked"); })),
                                 ticked: $(".clipKinds input:checked").map(function() { return this.value; }).get(),
                                 all: $(".clipTools .selectAll").prop("checked"), some: $(".clipTools .selectAll").prop("indeterminate")};
                     };

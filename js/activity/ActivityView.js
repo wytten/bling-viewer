@@ -53,7 +53,7 @@
                                     "<i class='fas fa-trash-alt'></i> <span>Delete</span></button></div>" +
                                     "<div class='clipKinds'>" + $.map(KINDS, function(kind)
                                     {
-                                        return "<label title='Select every " + kind + " clip shown'><input type='checkbox' class='selectKind' value='" + kind + "'/>" + kind + "</label>";
+                                        return "<label title='Show only " + kind + " clips, all selected'><input type='checkbox' class='selectKind' value='" + kind + "'/>" + kind + "</label>";
                                     }).join("") + "</div>" +
                                     "<div class='tableContainer'><ul class='activity display' width='100%'></ul></div></div>" +
                                     "<div class='videoContainer'></div></div></div>");
@@ -79,10 +79,7 @@
                         $(this).addClass("active").siblings().removeClass("active");
                         self.network = network;
                         selectedNetwork = network;
-                        $("ul.activity li").each(function() { $(this).toggleClass("filtered", !self.shows(this)); });
-                        $("ul.activity li.filtered .pick").prop("checked", false);  // only delete what's shown
-                        self.updateTools();
-                        settle();
+                        self.refilter();
                     }).appendTo(tabs);
                 };
                 tab("All", null);
@@ -108,10 +105,11 @@
                     {
                         $("ul.activity li.selected").removeClass("selected");
                         var name = tabs.find("li.active").text();
+                        var kinds = self.kinds();
                         $(".videoContainer").html($("<p class='empty'/>").text(
                             loading ? "Loading clips…" :
                             self.clipCount == 0 ? "No clips found in Blink's cloud storage or on a Sync Module." :
-                            "No clips for " + name + "."));
+                            "No " + (kinds.length ? kinds.join(" or ") + " " : "") + "clips for " + name + "."));
                     }
                     else if(!shown.filter(".selected").length)
                     {
@@ -137,7 +135,8 @@
                 });
                 $(".clipKinds .selectKind").change(function()
                 {
-                    self.ofKind(this.value).find(".pick").prop("checked", this.checked);
+                    self.refilter();
+                    if(this.checked) self.ofKind(this.value).find(".pick").prop("checked", true);
                     self.updateTools();
                 });
                 $(".clipTools .deleteClips").click(function() { self.deletePicked(); });
@@ -167,15 +166,34 @@
             },
             enumerable: false
         },
-        // The clips shown that are labelled as this kind.
+        // The clips of the location shown that are labelled as this kind, ticked or not.
         ofKind : {
             value: function(kind)
             {
-                return $("ul.activity li").not(".filtered").filter(function()
+                return $("ul.activity li").filter(function()
                 {
                     var shows = $(this).data("clip").shows;
-                    return shows && shows.label == kind;
+                    return shows && shows.label == kind && self.inLocation(this);
                 });
+            },
+            enumerable: false
+        },
+        // The kinds ticked under All: only clips of those are shown (none ticked: every clip).
+        kinds : {
+            value: function()
+            {
+                return $(".clipKinds .selectKind:checked").map(function() { return this.value; }).get();
+            },
+            enumerable: false
+        },
+        // Hide the clips the location and kinds leave out, and unpick them: only delete what's shown.
+        refilter : {
+            value: function()
+            {
+                $("ul.activity li").each(function() { $(this).toggleClass("filtered", !self.shows(this)); });
+                $("ul.activity li.filtered .pick").prop("checked", false);
+                self.updateTools();
+                if(self.settle) self.settle();
             },
             enumerable: false
         },
@@ -195,9 +213,8 @@
                 self.matchBox($(".clipTools .selectAll"), n, shown);
                 $(".clipKinds .selectKind").each(function()
                 {
-                    var clips = self.ofKind(this.value);
-                    self.matchBox($(this), clips.find(".pick:checked").length, clips.length);
-                    $(this).prop("disabled", !clips.length).parent().toggleClass("none", !clips.length);
+                    var none = !this.checked && !self.ofKind(this.value).length;
+                    $(this).prop("disabled", none).parent().toggleClass("none", none);
                 });
                 var button = $(".clipTools .deleteClips");
                 if(button.hasClass("busy")) return;
@@ -232,10 +249,19 @@
             enumerable: false
         },
         // Whether a clip's <li> belongs to the location shown.
-        shows : {
+        inLocation : {
             value: function(li)
             {
                 return self.network === null || +$(li).attr("data-network") === +self.network;
+            },
+            enumerable: false
+        },
+        // Whether a clip's <li> is shown: of the location, and of a kind ticked if any are.
+        shows : {
+            value: function(li)
+            {
+                var kinds = self.kinds(), shows = ($(li).data("clip") || {}).shows;
+                return self.inLocation(li) && (!kinds.length || !!shows && kinds.indexOf(shows.label) >= 0);
             },
             enumerable: false
         },
@@ -324,9 +350,10 @@
 
                 var later = $("ul.activity li").filter(function() { return +$(this).attr("data-time") < time.valueOf(); }).first();
                 if(later.length) li.insertBefore(later); else li.appendTo($("ul.activity"));
-                li.toggleClass("filtered", !self.shows(li));
                 li.data("clip", clip);
+                li.toggleClass("filtered", !self.shows(li));
                 $("<input/>", {type: "checkbox", class: "pick", title: "Select"}).appendTo(li)
+                    .prop("checked", self.kinds().length > 0 && !li.hasClass("filtered"))  // a kind ticked: all its clips are
                     .click(function(evt) { evt.stopPropagation(); })  // don't also play it
                     .change(function() { self.updateTools(); });
                 self.updateTools();
